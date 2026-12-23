@@ -134,7 +134,7 @@ function beacon(c: Pen, p: Point, active: boolean, t: number) {
   for(let i=0;i<4;i++) spark(c,x+Math.cos(i*1.6+t)*45,dy+Math.sin(i*1.6+t)*39,5,gold)
 }
 
-function runner(c: Pen, p: Point, color: string, t: number, moving: boolean, face: number, live: boolean) {
+export function runner(c: Pen, p: Point, color: string, t: number, moving: boolean, face: number, live: boolean) {
   c.save()
   c.translate(p.x,p.y)
   c.scale(face,1)

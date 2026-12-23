@@ -1,5 +1,17 @@
 # Sombra
 
+## Site Take prototype
+
+On the `prototype/site-take` branch, open [Site Take](http://127.0.0.1:5173/?site) with the development server running, or click **Site Take** on the title screen. The two-level campaign remains available at the base URL.
+
+1. Enter the orange cone. When the defender locks on, escape to **BAIT** in the upper left. The run saves automatically when you draw the defender away.
+2. Let the first shadow take the chase. Reach **KEY** on the lower route to record the opening.
+3. Cross the gate once the second shadow activates it. Stay in **SITE** and hold Space continuously for two seconds. Releasing Space or leaving the ring cancels progress. The plant broadcasts your position.
+
+Movement starts each ten-second clock. Use R to retry, Z to re-record the last shadow, Shift+R to restart and M to mute. After a win, press Space to skip the automatic replay or Enter to play again after it ends.
+
+The patrol keeps a visible target until it loses sight. When acquiring a target, it chooses the nearest visible runner and breaks ties in recording order. A tagged shadow stops attracting the patrol but its track stays intact. The key latches the entry for the rest of the round. The winning replay reads stored snapshots of all actors, the defender, the gate and plant progress. Site Take is a standalone prototype and does not affect campaign scores.
+
 Each ten-second run becomes a teammate that repeats your route. Complete Dusk Relay, then use two timed openings to solve Chain Reaction.
 
 ## Run locally

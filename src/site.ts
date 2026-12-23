@@ -1,0 +1,174 @@
+import { at, HZ, LIMIT, moveRunner, near, type Track } from './game'
+import type { Point } from './level'
+
+export const site = {
+  bounds: { x:80, y:222, w:992, h:352 },
+  spawn: { x:148, y:408 },
+  bait: { x:148, y:282 },
+  pad: { x:601, y:510 },
+  plant: { x:970, y:408 },
+  walls: [{x:706,y:222,w:40,h:132},{x:706,y:462,w:40,h:112}],
+  door: {x:706,y:354,w:40,h:108},
+  post: {x:625,y:408}
+}
+
+export const SIGHT = 380
+export const HALF_ANGLE = .87
+export const PLANT = 2 * HZ
+export const recoveryTicks = (tagged: number) => tagged & 2 ? 72 : 48
+const CATCH = 29
+const closed = [...site.walls,site.door]
+const distance = (p: Point, q: Point) => Math.hypot(p.x-q.x,p.y-q.y)
+type Guard = {
+  pos: Point
+  facing: number
+  patrol: number
+  target: number | null
+  recovery: number
+}
+export type SiteFrame = {
+  tick: number
+  actors: Point[]
+  guard: Guard
+  tagged: number
+  diverted: boolean
+  open: boolean
+  planted: number
+}
+
+function initial(round: number): SiteFrame {
+  return {
+    tick:0, actors:Array.from({length:round},()=>site.spawn),
+    guard:{ pos:site.post, facing:Math.PI, patrol:1, target:null, recovery:0 },
+    tagged:0, diverted:false, open:false, planted:0
+  }
+}
+
+// Slab clipping against every solid. The painted cone and detection share this ray.
+export function sightRange(from: Point, angle: number, open: boolean) {
+  let limit = SIGHT
+  const dir = {x:Math.cos(angle),y:Math.sin(angle)}
+  for (const wall of open ? site.walls : closed) {
+    let enter = 0, exit = limit
+    for (const axis of ['x','y'] as const) {
+      const extent = axis==='x' ? wall.w : wall.h
+      if (Math.abs(dir[axis])<1e-9) {
+        if (from[axis]<wall[axis] || from[axis]>wall[axis]+extent) exit=-1
+      } else {
+        const a = (wall[axis]-from[axis])/dir[axis]
+        const b = (wall[axis]+extent-from[axis])/dir[axis]
+        enter = Math.max(enter,Math.min(a,b))
+        exit = Math.min(exit,Math.max(a,b))
+      }
+    }
+    if (enter<=exit) limit=enter
+  }
+  return limit
+}
+
+export function sees(guard: Guard, p: Point, open: boolean) {
+  if (guard.recovery) return false
+  const angle = Math.atan2(p.y-guard.pos.y,p.x-guard.pos.x)
+  return Math.cos(angle-guard.facing)>=Math.cos(HALF_ANGLE) &&
+    distance(p,guard.pos)<=sightRange(guard.pos,angle,open)
+}
+
+function pursue(g: Guard, actors: Point[], tagged: number, open: boolean, alarm: boolean): Guard {
+  if (g.recovery) return {...g,recovery:g.recovery-1,target:null}
+  const visible = (i: number) => !(tagged & (1<<i)) && sees(g,actors[i],open)
+  // Maintain visual lock. Equal-distance newcomers lose to the earlier recording.
+  let target = g.target
+  if (target===null || !visible(target)) {
+    target = null
+    let best = Infinity
+    for (let i=0;i<actors.length;i++) {
+      const d = distance(actors[i],g.pos)
+      if (d<best && visible(i)) { best=d; target=i }
+    }
+  }
+  // The plant broadcasts its location even outside the cone.
+  if (target===null && alarm) target=actors.length-1
+  let patrol = g.patrol
+  const returning = Math.abs(g.pos.x-site.post.x)>3
+  let aim: Point
+  if (target!==null) aim = actors[target]
+  else if (returning) aim = site.post
+  else {
+    if (g.pos.y>=462) patrol=-1
+    if (g.pos.y<=350) patrol=1
+    aim = {x:site.post.x,y:g.pos.y+patrol*3}
+  }
+  // Line up with the entry instead of trying to walk through the jamb.
+  if (open && g.pos.x<site.door.x && aim.x>site.door.x && Math.abs(g.pos.y-408)>31) {
+    aim={x:682,y:408}
+  }
+  const delta = {x:aim.x-g.pos.x,y:aim.y-g.pos.y}
+  const speed = target!==null ? 3.8 : returning ? 3 : 1.1
+  const pos = moveRunner(site.bounds,open?site.walls:closed,g.pos,delta,Math.min(speed,distance(g.pos,aim)))
+  const facing = target===null && !returning ? Math.PI : Math.atan2(delta.y,delta.x)
+  return {pos,facing,patrol,target,recovery:0}
+}
+
+export type SitePhase = 'ready' | 'running' | 'caught' | 'timeout' | 'won'
+
+export class SiteGame {
+  phase: SitePhase = 'ready'
+  tracks: Track[] = []
+  frames: SiteFrame[] = [initial(1)]
+  get round() { return this.tracks.length+1 }
+  get current() { return this.frames[this.frames.length-1] }
+  get total() { return this.tracks.reduce((n,t)=>n+t.length-1,this.current.tick) }
+
+  retry() {
+    this.frames = [initial(this.round)]
+    this.phase = 'ready'
+  }
+
+  redo() {
+    if (this.tracks.length) this.tracks.pop()
+    this.retry()
+  }
+
+  restart() {
+    this.tracks=[]
+    this.retry()
+  }
+
+  step(direction: Point, space=false) {
+    if (this.phase==='ready' && (direction.x || direction.y)) this.phase='running'
+    if (this.phase!=='running') return
+    const f = this.current
+    const tick = f.tick+1
+    const live = this.tracks.length
+    const player = moveRunner(site.bounds,f.open?site.walls:closed,f.actors[live],direction)
+    const actors = [...this.tracks.map(track=>at(track,tick)),player]
+    let tagged = f.tagged
+    let guard = pursue(f.guard,actors,tagged,f.open,f.planted>0)
+    const caught = !f.guard.recovery && near(player,guard.pos,CATCH)
+    if (!f.guard.recovery) {
+      for (let i=0;i<live;i++) {
+        if (!(tagged & (1<<i)) && near(actors[i],guard.pos,CATCH)) {
+          tagged |= 1<<i
+          guard = {...guard,target:null,recovery:recoveryTicks(tagged)}
+        }
+      }
+    }
+    // A new runner can steal aggro. Validate the diversion again in every round.
+    const diverted = f.diverted || (guard.target===0 && guard.pos.x<=395 &&
+      near(actors[0],site.bait,40) && !(tagged&1))
+    const open = f.open || (diverted && live>=1 && !(tagged&2) && near(actors[1],site.pad,35))
+    const planted = live===2 && open && space && near(player,site.plant,52) ? f.planted+1 : 0
+    this.frames.push({tick,actors,guard,tagged,diverted,open,planted})
+    if (caught) this.phase='caught'
+    else if (planted===PLANT) this.phase='won'
+    else if ((live===0 && diverted) || (live===1 && open)) {
+      this.tracks.push(this.frames.map(frame=>frame.actors[live]))
+      this.retry()
+    } else if (tick===LIMIT) this.phase='timeout'
+  }
+
+  // Playback never runs AI, modifies a track or samples live input.
+  replay(tick: number) {
+    return this.frames[Math.max(0,Math.min(this.current.tick,Math.floor(tick)))]
+  }
+}

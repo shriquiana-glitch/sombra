@@ -62,7 +62,7 @@ function crystals(c: Pen, x: number, y: number, scale: number) {
 }
 
 // This layer is rebuilt only on resize. Its random decoration never enters simulation state.
-export function scenery(c: Pen, level: Level, width: number, height: number) {
+export function scenery(c: Pen, level: Pick<Level, 'walls' | 'bounds'>, width: number, height: number) {
   let seed = 19
   const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const left = 576-width/2, top = 380-height/2

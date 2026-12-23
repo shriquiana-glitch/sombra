@@ -45,3 +45,11 @@ I implemented a variable-speed presentation clock over the three winning Chain R
 I inspected a simulated crossing in the IDE Browser using a temporary replay page. That page omitted a character encoding declaration and showed corrupted legend symbols. I used numeric HTML references for the production legend and removed the temporary page. I also corrected a potential single-frame flash of the result before playback. Unit tests check the replay against recorded positions. A separate controller test uses a stub display and clock. Real speaker volume, human playthrough time and booth conditions still need validation.
 
 The first complete controller test exceeded Vitest's five-second timeout during a slow full-suite run. I raised only that integration test's timeout to 60 seconds. All gameplay clocks and assertions stayed unchanged.
+
+## Site Take · Standalone prototype
+
+The designer reported a lack of tension. I branched from the clean campaign commit 614c128 and added a single patrol encounter with automatic recordings, a gate and an interruptible two-second plant. The cone uses the same clipped rays as the sight test. Defender movement is recalculated each round against immutable tracks, then the final replay uses the resulting frame history. No random decisions or frame times enter the AI.
+
+I tested alternate paths. In an early build a straight sprint got caught and a long detour failed two ticks before planting finished. I added 24 recovery ticks after the second shadow is tagged. I also corrected a test route that grazed the key pad and could accidentally have started the next round. The test now checks the round number as well as the gate.
+
+All 28 tests and the production build passed. The site checks include pursuit, sight occlusion, a successful plant, interrupted planting, deterministic retries, exact playback and shadow replacement. I inspected the starting board and controls in the IDE Browser. Actual tension, reaction time and sound levels require a human playtest.

@@ -31,12 +31,15 @@ export function wins(level: Level, player: Point, shadows: Point[]) {
 }
 
 function move(level: Level, p: Point, direction: Point, shadows: Point[]): Point {
-  const { bounds: b, walls } = level
-  const scale = STEP / Math.max(1, Math.hypot(direction.x, direction.y))
-  const solids = [...walls]
+  const solids = [...level.walls]
   for (const c of links(level)) {
     if (!circuitState(c, [p, ...shadows]).open) solids.push(c.door)
   }
+  return moveRunner(level.bounds,solids,p,direction)
+}
+
+export function moveRunner(b: Rect, solids: Rect[], p: Point, direction: Point, speed = STEP): Point {
+  const scale = speed / Math.max(1, Math.hypot(direction.x, direction.y))
   const result = { ...p }
   for (const axis of ['x', 'y'] as const) {
     const end = b[axis] + (axis === 'x' ? b.w : b.h)
