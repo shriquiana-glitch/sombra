@@ -37,7 +37,7 @@ li::marker { color: #a89bcd }
 #play:active { transform: translateY(.2cqw) }
 #symbol { font-size: 1.7cqw; font-family: "Segoe UI Symbol", sans-serif }
 #hint { margin: 0; font-size: 1.8cqw; font-weight: 600 }
-footer { top: 92.5%; display: flex; justify-content: center; gap: 3cqw; color: #d5cfea; font-size: 1.4cqw }
+footer { top: 92.5%; display: flex; justify-content: center; gap: 2cqw; color: #d5cfea; font-size: 1.4cqw }
 footer span { display: flex; align-items: center; gap: .62cqw }
 kbd {
   font: bold 1.22cqw/1.8 "Segoe UI", sans-serif; padding: 0 .65cqw; min-width: 2.5cqw;
@@ -46,7 +46,8 @@ kbd {
 }
 #play kbd { background: #ffedaa77; color: #492c21; border-color: #86532799; box-shadow: 0 .15cqw #92582477 }
 #hud { top: 5.2%; text-shadow: 0 .25cqw .45cqw #130e2e }
-#progress { position: absolute; top: .5cqw; left: 6%; display: flex; gap: .8cqw; align-items: center; font-size: 1.8cqw; font-weight: 700 }
+#level { position: absolute; top: -.65cqw; left: 6%; font-size: 1.4cqw; font-weight: 700; color: #ffd474 }
+#progress { position: absolute; top: 1.4cqw; left: 6%; display: flex; gap: .8cqw; align-items: center; font-size: 1.8cqw; font-weight: 700 }
 #progress i { width: 1.35cqw; height: 1.35cqw; border: .18cqw solid #eee6ff85; transform: rotate(45deg); margin-left: .2cqw }
 #clock { font: bold 4cqw/1 Consolas, monospace; letter-spacing: -.04em }
 #bar { width: 29cqw; height: .75cqw; background: #16112c; border-radius: 1cqw; margin: .9cqw auto; overflow: hidden }

@@ -1,11 +1,12 @@
 import './style.css'
 import { Game, HZ, LIMIT, near } from './game'
+import { chain, relay } from './level'
 import { Movement } from './input'
 import { colors, renderer } from './render'
 import { record, readTimes } from './scores'
 
 const element = (selector: string) => document.querySelector<HTMLElement>(selector)!
-const game = new Game()
+let game = new Game()
 const movement = new Movement()
 const paint = renderer(document.querySelector('canvas')!,game.level)
 const play = element('#play')
@@ -14,13 +15,14 @@ const clock = element('#clock')
 const scores = element('#scores')
 const times = element('#times')
 const seconds = (ticks: number) => (ticks/HZ).toFixed(2)
-let best = readTimes()
+const boards = new Map([relay,chain].map(level=>[level,readTimes(level)]))
 let lastInput = performance.now()
 let previous = lastInput
 let pending = 0
 const IDLE_MS = 45_000
 
 function showScores(open: boolean) {
+  const best = boards.get(game.level)!
   times.hidden = !open
   scores.setAttribute('aria-expanded',String(open))
   element('#best').textContent = best.length ? seconds(best[0])+' s' : 'Local times'
@@ -36,7 +38,8 @@ function updateScreen() {
   const failed = game.phase==='failed'
   const won = game.phase==='won'
   const ready = game.phase==='ready'
-  if (won) best = record(best,game.total)
+  const next = won && game.level === relay
+  if (won) boards.set(game.level,record(game.level,boards.get(game.level)!,game.total))
   if (game.phase!=='running') movement.clear()
   showScores(false)
   element('header').hidden = !title
@@ -44,8 +47,9 @@ function updateScreen() {
   play.hidden = !(title || failed || won)
   hint.hidden = title
   element('#symbol').textContent = failed ? '↻' : '▶'
-  element('#label').textContent = failed ? 'Retry round' : won ? 'Play again' : 'Start run'
+  element('#label').textContent = failed ? 'Retry round' : next ? 'Next level' : won ? 'Play again' : 'Start run'
   element('#key').textContent = failed ? 'R' : 'Enter'
+  element('#level').textContent = (game.level===relay ? '01' : '02')+'  /  '+game.level.name
   const progress = element('#progress')
   progress.textContent = 'Round '+game.round+' / 3'
   const palette = [colors.A,colors.B,colors.goal]
@@ -57,10 +61,19 @@ function updateScreen() {
   })
   const objective = element('#objective')
   objective.style.color = failed ? colors.B : palette[game.round-1]
-  const task = ['Hold switch A','Pass the first gate and hold B','Reach the gold beacon'][game.round-1]
-  objective.textContent = won ? 'Relay complete!' : failed ? 'Round missed' : task
-  hint.textContent = won ? 'Total time  '+seconds(game.total)+' s' : failed ? task :
-    ready ? 'Move to start the clock' : ''
+  const task = game.assist && game.endpoint ? 'Hold '+game.assist.id+' then lock in on '+game.endpoint.id :
+    ['Hold switch A','Pass the first gate and hold B','Reach the gold beacon'][game.round-1]
+  objective.textContent = won ? (next ? 'Dusk Relay complete!' : 'Both levels complete!') :
+    failed ? 'Round missed' : task
+  hint.textContent = ready ? 'Move to start the clock' : ''
+  if (won) hint.textContent = 'Level time  '+seconds(game.total)+' s'
+  if (failed) {
+    hint.textContent = task
+    if (game.assist && game.endpoint) {
+      hint.textContent = game.windowReached ? 'Finish on '+game.endpoint.id :
+        'Hold '+game.assist.id+' until the arrow enters the gate'
+    } else if (game.level===chain) hint.textContent = 'Retry or use Z to redo a shadow'
+  }
 }
 
 function updateTimer() {
@@ -69,11 +82,17 @@ function updateTimer() {
   clock.style.color = left<=120 ? colors.B : '#fff9ed'
   element('#bar').style.setProperty('--time',String(left/LIMIT))
   if (game.phase==='running') {
-    const pad = game.level.circuits[game.round-1]?.pad
+    const pad = game.target?.pad
     const locked = pad && near(game.player,pad)
     hint.style.color = locked ? colors.goal : ''
-    hint.textContent = locked ? 'Press Space to lock in' :
-      pad ? 'Stop on the switch to record your shadow' : 'Both shadows must hold their switches'
+    if (game.assist && !game.windowReached) {
+      hint.textContent = locked ? 'Stay until the gold arrow enters the gate' :
+        'Stand on '+game.assist.id+' to open the gate for the gold arrow'
+    } else {
+      hint.textContent = locked ? 'Press Space to lock in' :
+        game.endpoint ? 'Stop on '+game.endpoint.id+' to record your shadow' :
+          game.level===chain ? 'Cross P and Q, then turn up to the beacon' : 'Both shadows must hold their switches'
+    }
   } else hint.style.color = ''
 }
 
@@ -86,7 +105,10 @@ function act(action: () => void) {
 }
 function start() {
   if (game.phase==='failed') act(()=>game.retry())
-  else if (game.phase==='won' || game.phase==='title') act(()=>game.restart())
+  else if (game.phase==='won' || game.phase==='title') act(()=>{
+    game = new Game(game.phase==='won' && game.level===relay ? chain : relay)
+    game.restart()
+  })
 }
 
 play.addEventListener('click',start)
@@ -110,6 +132,8 @@ window.addEventListener('keydown',e=>{
     if (!times.hidden) showScores(false)
   } else if (e.code==='KeyR' && game.phase!=='title') {
     act(()=>e.shiftKey ? game.restart() : game.retry())
+  } else if (e.code==='KeyZ' && game.tracks.length) {
+    act(()=>game.redoShadow())
   } else if (e.code==='Space' && game.phase==='running') {
     act(()=>game.finish())
   } else if (e.key==='Enter' || (e.code==='Space' && game.phase==='title')) {
@@ -124,10 +148,7 @@ window.addEventListener('blur',()=>movement.clear())
 
 function frame(now: number) {
   if (now-lastInput>=IDLE_MS && (game.phase!=='title' || !times.hidden)) {
-    act(()=>{
-      game.restart()
-      game.phase = 'title'
-    })
+    act(()=>{ game = new Game() })
   }
   pending += Math.max(0,now-previous)*HZ
   previous = now

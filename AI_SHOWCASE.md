@@ -16,3 +16,12 @@ The human designer proposed the shadow mechanic, approved the plan and specified
 ### Remaining evidence
 
 The full win was exercised by simulation. Human playtesting, offline booth operation, idle recovery and score persistence across browser restarts still need confirmation. No player impact or competition result has been measured.
+
+## December 23, 2026 · Milestone 2.1
+
+The designer confirmed that the first build worked and approved the gameplay phase. Codex added Chain Reaction, per-level progression and the Z key for replacing the most recent recording. Local times are separated by level to preserve the earlier Dusk Relay scores.
+
+- A direct run past P or Q can close its gate before a teammate arrives. A gold arrow now forecasts a rightward run along the lower lane. It uses the normal movement function without affecting the board. A recording needs to let the forecast enter the matching gate before it can be saved.
+- The first test pass had one failure in 13 checks. I expected the replacement shadow at the exact center of Q on tick 240. It had started moving after tick 236 and was still on the pad. I checked the center at 236 and compared the two recordings for actual occupancy at 240. I added a separate one-tick boundary check for Q.
+- I inspected the title controls in the WebStorm IDE Browser and used a temporary local page to inspect the second board at a simulated tick. I removed that page after the visual check. Full keyboard playthroughs, human comprehension and booth timing still need playtesting.
+- The final run passed all 14 Vitest checks across both levels. TypeScript and the Vite production build also passed.

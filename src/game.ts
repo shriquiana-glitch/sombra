@@ -1,4 +1,4 @@
-import { relay, type Point, type Rect, type Level, type Circuit } from './level'
+import { links, relay, type Point, type Rect, type Level, type Circuit } from './level'
 
 export const HZ = 60
 export const LIMIT = 10 * HZ
@@ -31,10 +31,10 @@ export function wins(level: Level, player: Point, shadows: Point[]) {
 }
 
 function move(level: Level, p: Point, direction: Point, shadows: Point[]): Point {
-  const { bounds: b, walls, circuits } = level
+  const { bounds: b, walls } = level
   const scale = STEP / Math.max(1, Math.hypot(direction.x, direction.y))
   const solids = [...walls]
-  for (const c of circuits) {
+  for (const c of links(level)) {
     if (!circuitState(c, [p, ...shadows]).open) solids.push(c.door)
   }
   const result = { ...p }
@@ -50,14 +50,23 @@ export class Game {
   phase: Phase = 'title'
   tracks: Track[] = []
   path: Point[]
+  preview: Point
   constructor(readonly level: Level = relay) {
     this.path = [level.spawn]
+    this.preview = level.spawn
   }
 
   get tick() { return this.path.length - 1 }
   get player() { return this.path[this.tick] }
   get shadows() { return this.tracks.map(track => at(track, this.tick)) }
   get round() { return this.tracks.length + 1 }
+  get assist(): Circuit | undefined { return this.level.assists?.[this.tracks.length] }
+  get endpoint(): Circuit | undefined { return this.level.circuits[this.tracks.length] }
+  get windowReached() {
+    // Entry is enough because a door cannot close on a runner already inside.
+    return !this.assist || this.preview.x + RADIUS > this.assist.door.x
+  }
+  get target() { return this.windowReached ? this.endpoint : this.assist }
   get total() { return this.tracks.reduce((n, track) => n + track.length - 1, this.tick) }
 
   restart() {
@@ -67,14 +76,27 @@ export class Game {
 
   retry() {
     this.path = [this.level.spawn]
+    this.preview = this.level.spawn
     this.phase = 'ready'
+  }
+
+  redoShadow() {
+    if (!this.tracks.length) return
+    this.tracks.pop()
+    this.retry()
   }
 
   step(direction: Point) {
     if (this.phase === 'ready' && (direction.x || direction.y)) this.phase = 'running'
     if (this.phase !== 'running') return
     // Read the board at t, then advance all runners to t + 1 before checking the goal.
-    this.path.push(move(this.level, this.player, direction, this.shadows))
+    const shadows = this.shadows
+    const door = this.assist?.door
+    if (door && this.preview.x < door.x + door.w + RADIUS) {
+      // Forecast the next runner holding right. The forecast never powers a real door.
+      this.preview = move(this.level, this.preview, { x: 1, y: 0 }, [...shadows, this.player])
+    }
+    this.path.push(move(this.level, this.player, direction, shadows))
     if (wins(this.level, this.player, this.shadows)) this.phase = 'won'
     else if (this.tick === LIMIT) this.finish()
   }
@@ -84,7 +106,7 @@ export class Game {
     // A saved endpoint must hold a new pad, or the next round could be unwinnable.
     const valid = this.level.circuits.some(({ pad }) => near(this.player, pad) &&
       this.tracks.every(track => !near(at(track, LIMIT), pad)))
-    if (this.round < 3 && valid) {
+    if (this.round < 3 && valid && this.windowReached) {
       this.tracks.push(this.path)
       this.retry()
     } else {

@@ -1,9 +1,9 @@
 import { at, circuitState, near, type Game } from './game'
-import type { Point, Circuit, Level } from './level'
+import { links, type Point, type Circuit, type Level } from './level'
 import { box, glow, polygon, scenery, spark } from './scenery'
 
 type Pen = CanvasRenderingContext2D
-export const colors = { A: '#53f1ee', B: '#ff829f', goal: '#ffd474' }
+export const colors = { A: '#53f1ee', B: '#ff829f', P: '#b5f784', Q: '#c5a4ff', goal: '#ffd474' }
 const ink = '#16152f'
 
 function ring(c: Pen, x: number, y: number, radius: number, color: string, weight: number) {
@@ -20,7 +20,16 @@ function mark(c: Pen, id: Circuit['id'], x: number, y: number, r: number, color:
     c.strokeStyle = color
     c.lineWidth = w
     c.beginPath()
-    c.roundRect(x-r,y-r,2*r,2*r,r*.2)
+    if (id === 'B') c.roundRect(x-r,y-r,2*r,2*r,r*.2)
+    else {
+      c.moveTo(x,y-r*1.16)
+      c.lineTo(x+r*1.12,id==='P' ? y+r*.88 : y)
+      if (id==='Q') c.lineTo(x,y+r*1.16)
+      c.lineTo(x-r*1.12,id==='P' ? y+r*.88 : y)
+      c.closePath()
+      c.fillStyle = ink
+      c.fill()
+    }
     c.stroke()
   }
 }
@@ -59,12 +68,13 @@ function circuit(c: Pen, link: Circuit, runners: Point[], t: number, target: boo
   mark(c,id,x,y+4,30,ink,16)
   mark(c,id,x,y,30,color,5)
   mark(c,id,x,y,23,occupied ? color : ink,8)
-  box(c,occupied?color:ink,x-19,y-19,38,38,id==='A'?19:1)
+  const temporary = id==='P' || id==='Q'
+  if (!temporary) box(c,occupied?color:ink,x-19,y-19,38,38,id==='A'?19:1)
   if (!occupied) {
     c.fillStyle = color
     c.font = '900 24px Arial'
     c.textAlign = 'center'
-    c.fillText(id,x,y+8)
+    c.fillText(id,x,y+(id==='P'?13:8))
   } else {
     box(c,ink,x+14,y+13,26,26,13)
     polygon(c,color,x+18,y+26,x+21,y+23,x+25,y+27,x+33,y+19,x+36,y+22,x+25,y+33)
@@ -90,7 +100,8 @@ function circuit(c: Pen, link: Circuit, runners: Point[], t: number, target: boo
     box(c,color,mid-19,edge-6,38,7,2)
     box(c,'#ffffff99',mid-13,edge-5,26,2)
   }
-  const badge = open ? (id==='A'?door.y-19:end+19) : door.y+door.h/2
+  const wiredEdge = wire[wire.length-1].y === door.y ? door.y-19 : end+19
+  const badge = open ? wiredEdge : door.y+door.h/2
   box(c,ink,mid-18,badge-18,36,36,9)
   mark(c,id,mid,badge,10,color,4)
 }
@@ -173,6 +184,10 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
   window.addEventListener('resize',resize)
 
   return (game: Game, t: number) => {
+    if (game.level !== level) {
+      level = game.level
+      resize()
+    }
     c.save()
     c.resetTransform()
     c.drawImage(background,0,0)
@@ -187,9 +202,14 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
       demoPath(c,level.spawn,[{x:246,y:438},{x:522,y:438},b.pad],colors.B)
       demoPath(c,b.pad,[{x:654,y:359},{x:860,y:359},level.goal],colors.goal)
     }
-    for (const link of level.circuits) {
-      circuit(c,link,all,t,!title && game.round<3 && shadows.every(p=>!near(p,link.pad)) &&
-        link === level.circuits[game.round-1])
+    for (const link of links(level)) {
+      circuit(c,link,all,t,!title && link === game.target)
+    }
+    if (game.assist && game.phase==='running') {
+      const {x,y} = game.preview
+      const color = game.windowReached ? colors[game.assist.id] : colors.goal
+      box(c,ink,x-16,y+17,32,27,8)
+      polygon(c,color,x-9,y+21,x,y+21,x+10,y+30,x,y+39,x-9,y+39,x+1,y+30)
     }
     beacon(c,level.goal,shadows.length===2 && level.circuits.every(l=>shadows.some(s=>near(s,l.pad))),t)
     function draw(p: Point, i: number, live: boolean) {

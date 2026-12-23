@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100e24">
-  <title>Sombra • Dusk Relay</title>
+  <title>Sombra</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffd475' d='M16 0 28 16 16 32 4 16Z'/%3E%3C/svg%3E">
 </head>
 <body>
-  <canvas aria-label="Dusk Relay. Cross two gates and reach the gold beacon while your shadows hold both switches."></canvas>
+  <canvas aria-label="Reach the gold beacon while your shadows hold switches A and B."></canvas>
   <main>
     <button id="scores" aria-label="Local leaderboard" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
@@ -34,6 +34,7 @@
       <p>Your past runs become your teammates.</p>
     </header>
     <section id="hud" hidden>
+      <div id="level"></div>
       <div id="progress"></div>
       <div id="clock"><strong></strong><div id="bar"></div></div>
       <div id="objective"></div>
@@ -46,7 +47,8 @@
       <span><kbd>WASD</kbd> / <kbd>← ↑ ↓ →</kbd> Move</span>
       <span><kbd>Space</kbd> Lock in</span>
       <span><kbd>R</kbd> Retry round</span>
-      <span><kbd>Shift</kbd> + <kbd>R</kbd> Restart all</span>
+      <span><kbd>Z</kbd> Redo shadow</span>
+      <span><kbd>Shift</kbd> + <kbd>R</kbd> Restart level</span>
     </footer>
   </main>
   <script type="module" src="/src/main.ts"></script>
