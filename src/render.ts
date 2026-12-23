@@ -1,4 +1,5 @@
-import { at, circuitState, near, type Game } from './game'
+import { at, circuitState, HZ, near, RADIUS, type Game, type Track } from './game'
+import { windows } from './feedback'
 import { links, type Point, type Circuit, type Level } from './level'
 import { box, glow, polygon, scenery, spark } from './scenery'
 
@@ -34,7 +35,7 @@ function mark(c: Pen, id: Circuit['id'], x: number, y: number, r: number, color:
   }
 }
 
-function circuit(c: Pen, link: Circuit, runners: Point[], t: number, target: boolean) {
+function circuit(c: Pen, link: Circuit, runners: Point[], t: number, target: boolean, waiting: boolean) {
   const {pad, id, wire, door} = link
   const {occupied, open} = circuitState(link, runners)
   const color = colors[id]
@@ -64,7 +65,11 @@ function circuit(c: Pen, link: Circuit, runners: Point[], t: number, target: boo
     c.lineDashOffset = 0
   }
   glow(c,x,y,86,color+(occupied?'60':'22'))
-  if (target && !occupied) mark(c,id,x,y,42+Math.sin(t*4)*3,color+'88',2)
+  if (target && !occupied) {
+    const close = near(runners[runners.length-1],pad,85)
+    mark(c,id,x,y,42+Math.sin(t*5)*3,close ? color : color+'88',close ? 4 : 2)
+    if (close) glow(c,x,y,70,color+'66')
+  }
   mark(c,id,x,y+4,30,ink,16)
   mark(c,id,x,y,30,color,5)
   mark(c,id,x,y,23,occupied ? color : ink,8)
@@ -77,7 +82,10 @@ function circuit(c: Pen, link: Circuit, runners: Point[], t: number, target: boo
     c.fillText(id,x,y+(id==='P'?13:8))
   } else {
     box(c,ink,x+14,y+13,26,26,13)
-    polygon(c,color,x+18,y+26,x+21,y+23,x+25,y+27,x+33,y+19,x+36,y+22,x+25,y+33)
+    if (waiting) {
+      box(c,colors.goal,x+21,y+20,4,12)
+      box(c,colors.goal,x+29,y+20,4,12)
+    } else polygon(c,color,x+18,y+26,x+21,y+23,x+25,y+27,x+33,y+19,x+36,y+22,x+25,y+33)
   }
   if (open) {
     box(c,color+'19',door.x,door.y,door.w,door.h)
@@ -131,7 +139,7 @@ function runner(c: Pen, p: Point, color: string, t: number, moving: boolean, fac
   c.scale(face,1)
   box(c,'#11102ab0',-23,-5,46,14,7)
   glow(c,0,-15,56,color+'47')
-  if (!live) c.globalAlpha=.84
+  if (!live) c.globalAlpha*=.84
   const stride = moving ? Math.sin(t*21)*5 : 0
   for (const sign of [-1,1]) {
     box(c,ink,sign*(10+stride)-6,-13,13,16,5)
@@ -167,6 +175,96 @@ function demoPath(c: Pen, start: Point, route: Point[], color: string) {
   c.setLineDash([])
 }
 
+function arc(c: Pen, x: number, y: number, r: number, part: number, color: string) {
+  ring(c,x,y,r,ink,7)
+  c.beginPath()
+  c.arc(x,y,r,-Math.PI/2,Math.PI*(2*part-.5))
+  c.strokeStyle = color
+  c.lineWidth = 4
+  c.stroke()
+}
+
+// A saved track is immutable and is paired with one temporary gate for its lifetime.
+const openings = new WeakMap<Track,ReturnType<typeof windows>>()
+function gateTimer(c: Pen, game: Game, link: Circuit, track: Track) {
+  let ranges = openings.get(track)
+  if (!ranges) {
+    ranges = windows(track,link)
+    openings.set(track,ranges)
+  }
+  const range = ranges.find(r=>r.end>game.tick)
+  if (!range || range.start-game.tick>HZ) return
+  const before = game.tick < range.start
+  const {x,y,w,h} = link.door
+  const amount = before ? 1-(range.start-game.tick)/HZ : (range.end-game.tick)/(range.end-range.start)
+  arc(c,x+w/2,before ? y+h/2 : y-19,23,amount,before ? colors.goal : colors[link.id])
+}
+
+function guide(c: Pen, game: Game, t: number) {
+  const target = game.target
+  const {x,y} = game.player
+  if (game.phase==='failed') {
+    const missing = target?.pad ?? game.level.goal
+    c.save()
+    c.globalAlpha = .42+.2*Math.cos(t*5)
+    runner(c,missing,target ? colors[target.id] : colors.goal,t,false,1,false)
+    c.restore()
+    return
+  }
+  if (game.phase!=='running' && game.phase!=='ready') return
+  if (game.canLock) {
+    const dy = y-98+Math.sin(t*6)*3
+    box(c,ink,x-40,dy-16,80,29,7)
+    box(c,colors.goal,x-37,dy-14,74,24,5)
+    c.fillStyle = ink
+    c.textAlign = 'center'
+    c.font = 'bold 16px Arial'
+    c.fillText('SPACE',x,dy+4)
+  } else if (target && game.assist && near(game.player,game.assist.pad)) {
+    const {pad,door} = game.assist
+    if (!game.windowReached) {
+      const distance = door.x-RADIUS-game.level.spawn.x
+      arc(c,pad.x,pad.y,44,Math.min(1,(game.preview.x-game.level.spawn.x)/distance),colors.goal)
+    } else {
+      // Both temporary pads lead to an endpoint on the right.
+      for (let i=0;i<3;i++) {
+        const dx = x+52+i*16+Math.sin(6*t)*6
+        polygon(c,colors[target.id],dx,y-27,dx+7,y-27,dx+17,y-15,dx+7,y-3,dx,y-3,dx+10,y-15)
+      }
+    }
+  } else if (game.round===1 && target && !game.level.assists) {
+    const dx=target.pad.x-x, dy=target.pad.y-y
+    const distance = Math.hypot(dx,dy)
+    if (distance<95) return
+    c.save()
+    c.translate(x,y)
+    c.rotate(Math.atan2(dy,dx))
+    const px = 44+(distance-94)*((t*1.35)%1)
+    polygon(c,colors.A,px-6,-10,px+10,0,px-6,10,px-2,0)
+    c.restore()
+  }
+}
+
+function rewind(c: Pen, game: Game, elapsed: number, t: number) {
+  const index = game.tracks.length-1
+  const track = game.tracks[index]
+  if (!track || elapsed<0 || elapsed>=.72 || game.phase!=='ready') return
+  const color = colors[game.level.circuits[index].id]
+  const end = track[track.length-1]
+  const fraction = Math.max(0,(elapsed-.14)/.58)
+  const tick = Math.round((1-fraction*fraction)*(track.length-1))
+  c.save()
+  c.globalAlpha = 1-fraction
+  ring(c,end.x,end.y,32+elapsed*105,color,4)
+  glow(c,end.x,end.y,100,color+'99')
+  c.restore()
+  for (let k=0;k<5;k++) {
+    const p = at(track,tick+k*4)
+    box(c,color+'77',p.x-4,p.y-5,8,8,4)
+  }
+  runner(c,track[tick],elapsed<.07 ? '#fff9ed' : color,t,true,-1,false)
+}
+
 export function renderer(canvas: HTMLCanvasElement, level: Level) {
   const c = canvas.getContext('2d')!
   const background = document.createElement('canvas')
@@ -183,7 +281,7 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
   resize()
   window.addEventListener('resize',resize)
 
-  return (game: Game, t: number) => {
+  return (game: Game, t: number, savedAt = -Infinity) => {
     if (game.level !== level) {
       level = game.level
       resize()
@@ -203,8 +301,11 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
       demoPath(c,b.pad,[{x:654,y:359},{x:860,y:359},level.goal],colors.goal)
     }
     for (const link of links(level)) {
-      circuit(c,link,all,t,!title && link === game.target)
+      circuit(c,link,all,t,!title && link === game.target,link===game.assist && !game.windowReached)
     }
+    level.assists?.forEach((link,i)=>{
+      if (game.tracks[i] && game.phase==='running') gateTimer(c,game,link,game.tracks[i])
+    })
     if (game.assist && game.phase==='running') {
       const {x,y} = game.preview
       const color = game.windowReached ? colors[game.assist.id] : colors.goal
@@ -212,6 +313,13 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
       polygon(c,color,x-9,y+21,x,y+21,x+10,y+30,x,y+39,x-9,y+39,x+1,y+30)
     }
     beacon(c,level.goal,shadows.length===2 && level.circuits.every(l=>shadows.some(s=>near(s,l.pad))),t)
+    if (game.phase==='ready') game.tracks.forEach((track,i)=>{
+      c.save()
+      c.globalAlpha=.56
+      c.lineDashOffset=-t*26
+      demoPath(c,level.spawn,track.filter((_,n)=>n%3===0),colors[level.circuits[i].id])
+      c.restore()
+    })
     function draw(p: Point, i: number, live: boolean) {
       const track = live ? game.path : game.tracks[i]
       const color = live ? '#fff9ed' : colors[level.circuits[i].id]
@@ -226,6 +334,8 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
     }
     shadows.forEach((p,i)=>draw(p,i,false))
     draw(game.player,0,true)
+    rewind(c,game,t-savedAt,t)
+    guide(c,game,t)
     if (game.phase==='failed' || won) {
       const {x,y} = game.player
       if (won) {

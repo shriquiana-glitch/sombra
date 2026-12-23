@@ -4,10 +4,15 @@ import { chain, relay } from './level'
 import { Movement } from './input'
 import { colors, renderer } from './render'
 import { record, readTimes } from './scores'
+import { Sound } from './sound'
+import { signals, cues } from './feedback'
 
 const element = (selector: string) => document.querySelector<HTMLElement>(selector)!
 let game = new Game()
 const movement = new Movement()
+const sound = new Sound()
+const soundButton = element('#sound')
+let savedAt = -Infinity
 const paint = renderer(document.querySelector('canvas')!,game.level)
 const play = element('#play')
 const hint = element('#hint')
@@ -20,6 +25,25 @@ let lastInput = performance.now()
 let previous = lastInput
 let pending = 0
 const IDLE_MS = 45_000
+
+function toggleSound() {
+  sound.toggle()
+  soundButton.setAttribute('aria-pressed',String(sound.muted))
+  const label = sound.muted ? 'Enable sound' : 'Mute sound'
+  soundButton.setAttribute('aria-label',label)
+  soundButton.title = label+' (M)'
+  soundButton.blur()
+  lastInput = performance.now()
+}
+
+function advance(action: () => void) {
+  const before = signals(game)
+  action()
+  for (const cue of cues(before,game)) {
+    sound.play(cue)
+    if (cue==='save') savedAt = performance.now()/1000
+  }
+}
 
 function showScores(open: boolean) {
   const best = boards.get(game.level)!
@@ -39,6 +63,8 @@ function updateScreen() {
   const won = game.phase==='won'
   const ready = game.phase==='ready'
   const next = won && game.level === relay
+  element('#hud').classList.toggle('arrive',ready && game.round===1)
+  element('#lock').classList.remove('active','waiting')
   if (won) boards.set(game.level,record(game.level,boards.get(game.level)!,game.total))
   if (game.phase!=='running') movement.clear()
   showScores(false)
@@ -85,6 +111,8 @@ function updateTimer() {
   element('#bar').style.setProperty('--time',String(left/LIMIT))
   if (game.phase==='running') {
     const locked = game.canLock
+    element('#lock').classList.toggle('active',locked)
+    element('#lock').classList.toggle('waiting',!locked)
     hint.style.color = locked ? colors.goal : ''
     const objective = element('#objective')
     if (game.assist && !game.windowReached) {
@@ -108,6 +136,7 @@ function updateTimer() {
 }
 
 function act(action: () => void) {
+  savedAt = -Infinity
   action()
   pending = 0
   previous = lastInput = performance.now()
@@ -115,14 +144,17 @@ function act(action: () => void) {
   updateTimer()
 }
 function start() {
+  sound.unlock()
   if (game.phase==='failed') act(()=>game.retry())
   else if (game.phase==='won' || game.phase==='title') act(()=>{
     game = new Game(game.phase==='won' && game.level===relay ? chain : relay)
     game.restart()
+    sound.play('stage')
   })
 }
 
 play.addEventListener('click',start)
+soundButton.addEventListener('click',toggleSound)
 scores.addEventListener('click',()=>{
   lastInput = performance.now()
   showScores(times.hidden)
@@ -134,8 +166,10 @@ window.addEventListener('pointerdown',e=>{
 })
 window.addEventListener('keydown',e=>{
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
-  if (e.key==='Enter' && document.activeElement===scores) return
-  if (movement.press(e.code)) {
+  if (e.key==='Enter' && (document.activeElement===scores || document.activeElement===soundButton)) return
+  sound.unlock()
+  if (e.code==='KeyM') toggleSound()
+  else if (movement.press(e.code)) {
     if (game.phase==='title') {
       act(()=>game.restart())
       movement.press(e.code)
@@ -145,8 +179,9 @@ window.addEventListener('keydown',e=>{
     act(()=>e.shiftKey ? game.restart() : game.retry())
   } else if (e.code==='KeyZ' && game.tracks.length) {
     act(()=>game.redoShadow())
+    sound.play('rewind')
   } else if (e.code==='Space' && game.phase==='running') {
-    if (!game.assist || game.canLock) act(()=>game.lockIn())
+    if (!game.assist || game.canLock) act(()=>advance(()=>game.lockIn()))
   } else if (e.key==='Enter' || (e.code==='Space' && game.phase==='title')) {
     start()
   } else if (e.code==='Escape') showScores(false)
@@ -166,7 +201,7 @@ function frame(now: number) {
   while (pending>=1000) {
     pending -= 1000
     const before = game.phase
-    game.step(movement.sample())
+    if (before==='running' || before==='ready') advance(()=>game.step(movement.sample()))
     if (before!==game.phase) updateScreen()
     if (game.phase!=='running') {
       pending %= 1000
@@ -174,7 +209,7 @@ function frame(now: number) {
     }
   }
   if (game.phase!=='title') updateTimer()
-  paint(game,now/1000)
+  paint(game,now/1000,savedAt)
   requestAnimationFrame(frame)
 }
 updateScreen()

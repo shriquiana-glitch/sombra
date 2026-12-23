@@ -16,13 +16,22 @@ header { top: 4.9%; text-shadow: 0 .25cqw .7cqw #150e2d }
 h1, h2, p, ol { margin: 0 }
 h1 svg { width: 40cqw; display: block; margin: auto; filter: drop-shadow(0 .45cqw #6d467a) drop-shadow(0 .3cqw #261d4b) }
 p { font-weight: 500; font-size: 1.9cqw; margin-top: 1.35cqw; letter-spacing: .02em }
-#scores, #times {
+#scores, #times, #sound {
   position: absolute; right: 5.3%; top: 5.8%; background: #16132dda;
   border: 1px solid #aba2ff55; border-radius: 1cqw; z-index: 2;
 }
 #scores { padding: .8cqw 1.3cqw; font-size: 1.35cqw; font-weight: 600; gap: .75cqw }
 #scores:hover, #scores[aria-expanded=true] { border-color: #ffcf70 }
 #scores svg { color: #ffcf70; width: 1.65cqw }
+#sound { right: 20%; padding: .8cqw; color: #ffd474 }
+#sound svg { width: 1.7cqw; height: 1.7cqw }
+#sound:hover { border-color: #ffd474 }
+#sound[aria-pressed=false] .slash, #sound[aria-pressed=true] .waves { display: none }
+#sound[aria-pressed=true] { color: #aea7bf }
+#lock.active kbd { background: #ffd474; color: #24192f; box-shadow: 0 0 1.4cqw #ffd47477 }
+#lock.waiting { opacity: .5 }
+@keyframes enter-level { from { opacity: .25; transform: translateY(1cqw) } }
+#hud.arrive { animation: enter-level .45s ease-out }
 #times { top: 12.5%; padding: 1.4cqw; width: 19cqw; background: #18152ffa; box-shadow: 0 1cqw 4cqw #10092499 }
 h2 { font-size: 1.45cqw; text-transform: uppercase; letter-spacing: .08em; color: #ffcf70 }
 ol { padding: .75cqw 1cqw 0 2.7cqw; font: bold 1.65cqw/1.7 Consolas, monospace; text-align: right }

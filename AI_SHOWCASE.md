@@ -29,3 +29,9 @@ The designer confirmed that the first build worked and approved the gameplay pha
 ## Chain Reaction playtest correction
 
 One player reported seeing a missed round despite following the hold instruction. The report did not identify the exact key sequence. The old instruction stayed visible after a successful crossing, and pressing Space on a temporary pad ended the attempt. I split the prompt into waiting, moving and saving, protected both setup runs from early Space presses, and distinguished a missed crossing from a missed endpoint. Regression tests exercise both pads and the timeout.
+
+## Milestone 2.2 · Feedback and sound
+
+I added movement guidance, a pause symbol and crossing indicator, a save prompt, a short rewind of the saved route, and previews of earlier recordings. Timing rings read consecutive pad samples rather than guessing the duration of a visit. A failure silhouette shows the intended destination.
+
+Audio is synthesized with Web Audio oscillators and gain envelopes on the user's device. The sound toggle, gate and switch events, saved routes, last three seconds, failure and victory all work independently of simulation timing. Automated checks cover cue scheduling, separate pad visits and the silent fallback. They cannot establish that the mix is audible or comfortable at a booth.

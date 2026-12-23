@@ -34,6 +34,8 @@ The arrow forecasts a runner moving right from the start. It uses the same speed
 
 ## Booth setup
 
+The speaker button or **M** toggles synthesized sound. The first keyboard or button interaction enables Web Audio when available. The game uses no audio files. Cyan and pink dotted routes preview your recordings between runs. A pause symbol means stay put. Moving chevrons mean leave the pad. The countdown ring on a replayed gate drains as the shadow prepares to leave.
+
 Build once and run the local preview on the booth computer. Keep the server running. All artwork and code are local. No internet connection is needed to play after setup.
 
 ```powershell

@@ -10,6 +10,13 @@
 <body>
   <canvas aria-label="Reach the gold beacon while your shadows hold switches A and B."></canvas>
   <main>
+    <button id="sound" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+        <path class="waves" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+        <path class="slash" d="m16 9 6 6m0-6-6 6"/>
+      </svg>
+    </button>
     <button id="scores" aria-label="Local leaderboard" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
         <path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-5 1h10"/>
@@ -45,7 +52,7 @@
     </div>
     <footer>
       <span><kbd>WASD</kbd> / <kbd>← ↑ ↓ →</kbd> Move</span>
-      <span><kbd>Space</kbd> Lock in</span>
+      <span id="lock"><kbd>Space</kbd> Lock in</span>
       <span><kbd>R</kbd> Retry round</span>
       <span><kbd>Z</kbd> Redo shadow</span>
       <span><kbd>Shift</kbd> + <kbd>R</kbd> Restart level</span>
