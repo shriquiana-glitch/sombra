@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baitDemo, sitePrompt } from '../src/site-main'
+import { baitDemo, siteEffect, sitePrompt } from '../src/site-main'
 import { at, LIMIT, near, type Track } from '../src/game'
 import { CHARGE, PLANT, SiteGame, site, sees } from '../src/site'
 
@@ -45,7 +45,8 @@ describe('Site Take',()=>{
     expect(demo.frames[0].guard.target).toBeNull()
     expect(demo.frames.some(f=>f.guard.target===0 && !f.tagged)).toBe(true)
     expect(demo.current.diverted).toBe(true)
-    expect(demo.current.guard.target).toBe(0)
+    expect(demo.current.tagged).toBe(1)
+    expect(demo.current.guard.recovery).toBeGreaterThan(0)
     expect(bait().current.tick).toBe(0)
     expect(sitePrompt(bait()).hint).toBe('Your shadow is the bait')
   })
@@ -72,15 +73,37 @@ describe('Site Take',()=>{
     expect(game.current.guard.target).toBe(0)
   })
 
-  it('penalizes a late plant even with the decoy still holding the guard',()=>{
+  it('allows up to 39 ticks of hesitation at the site on the reference route',()=>{
+    const game=entry()
+    for(let delay=0;delay<=40;delay++) {
+      game.retry()
+      reachSite(game)
+      run(game,wait,delay)
+      run(game,wait,PLANT,true)
+      expect(game.phase, `delay = ${delay}`).toBe(delay<40 ? 'won' : 'caught')
+    }
+  })
+
+  it('catches a planter who waits too long after the alarm',()=>{
     const game=entry()
     reachSite(game)
     expect(sitePrompt(game).hint).toContain('cancels')
-    run(game,wait,LIMIT-game.current.tick-PLANT+1)
-    run(game,wait,PLANT,true)
-    expect(game.phase).toBe('timeout')
+    run(game,wait,PLANT-1,true)
+    expect(game.phase).toBe('running')
     expect(game.current.planted).toBe(PLANT-1)
-    expect(game.current.guard.target).toBe(0)
+    game.step(wait)
+    expect(game.current.planted).toBe(0)
+    run(game,wait,PLANT,true)
+    expect(game.phase).toBe('caught')
+    expect(game.current.guard.target).toBe(2)
+  })
+
+  it('signals a direct switch without needing a recovery tick',()=>{
+    const before=entry().current
+    const guard={...before.guard,target:0}
+    const after={...before,guard:{...guard,target:1}}
+    expect(siteEffect({...before,guard},after).cue).toBe('switch')
+    expect(siteEffect(after,after).cue).toBeUndefined()
   })
 
   it('needs an uninterrupted pulse before the second runner can save KEY',()=>{
@@ -148,10 +171,11 @@ describe('Site Take',()=>{
     expect(game.phase).toBe('won')
     const first=game.frames
     expect(first.some(frame=>frame.guard.target===0)).toBe(true)
-    const lock=first.findIndex(frame=>frame.guard.target!==null)
-    expect(first.slice(lock).every(frame=>frame.guard.target===0)).toBe(true)
-    expect(game.current.tagged).toBe(1)
-    expect(game.current.guard.target).toBe(0)
+    const switches = first.slice(1).filter(f=>f.guard.target!==first[f.tick-1].guard.target)
+    expect(switches.map(f=>f.guard.target)).toEqual([0,null,1,null,2])
+    expect(switches.map(f=>siteEffect(first[f.tick-1],f).cue)).toEqual(['scan','tag','switch','tag','alert'])
+    expect(switches.every(f=>f.targetSince===f.tick)).toBe(true)
+    expect(game.current.tagged).toBe(3)
     for (const frame of first) {
       expect(game.replay(frame.tick)).toBe(frame)
       expect(frame.actors.slice(0,2)).toEqual(saved.map(t=>at(t,frame.tick)))
@@ -166,16 +190,18 @@ describe('Site Take',()=>{
   it('cancels immediately on release, allows a full second attempt and preserves the bait on redo',()=>{
     const game=entry()
     reachSite(game)
-    run(game,wait,PLANT-1,true)
+    run(game,wait,15,true)
     expect(game.phase).toBe('running')
-    expect(game.current.planted).toBe(PLANT-1)
+    expect(game.current.planted).toBe(15)
     game.step(wait)
     expect(game.current.planted).toBe(0)
     expect(sitePrompt(game).task).toBe('Plant cancelled')
     run(game,wait,PLANT-1,true)
     expect(game.phase).toBe('running')
-    expect(game.current.guard.target).toBe(0)
+    expect(game.current.planted).toBe(PLANT-1)
+    expect(game.current.guard.target).toBe(2)
     game.step(wait,true)
+    expect(game.current.planted).toBe(PLANT)
     expect(game.phase).toBe('won')
     const baitTrack=game.tracks[0]
     game.redo()

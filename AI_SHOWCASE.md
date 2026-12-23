@@ -76,4 +76,10 @@ I checked the title screen in the IDE Browser. The automated session test plays 
 
 Players liked the audio but were unsure why the guard switched shadows or how to plant. The old logic could acquire another target after a tag or in response to planting. I changed it to acquire only once per run, including through the final plant. The guard stays at a captured decoy. Direct collisions, early exposure, the shutter and the clock remain hazards. Planting is safer once the decoy succeeds.
 
+### Follow-up · Restored pursuit
+
+The designer found the permanent lock too easy. I restored the previous visibility, recovery and alarm logic, kept the demo and planting guidance, and added target-specific tones, names and expanding rings. The tests now check the full sequence from the first shadow to the second and then the planter. A brief interruption can be recovered, but releasing just before completion now costs the run in the reference route.
+
+I shortened the first hold to 15 ticks but mistakenly left a 119-tick expectation there. A temporary trace showed the game still running at tick 337 with 15 ticks of progress. I checked the full 119-tick boundary both before a late cancellation and after an early one. The reference route wins on tick 442 with no delay, or up to 39 ticks later. A 40-tick delay leads to capture on tick 482. This is a simulated timing margin, not human playtest data. No rule was changed to fix the test.
+
 The three-second preview uses an isolated SiteGame recording. The live HUD and board show the target, a hold prompt, the filling ring and cancellation. I inspected a demo frame and a partially filled plant ring in the IDE Browser using a temporary preview page, then removed the page. Tests cover the first sighting, simultaneous arrivals, risky shortcuts in runs two and three, cancellation, a successful second attempt and the plant deadline. A fresh human playtest is needed to judge comprehension.

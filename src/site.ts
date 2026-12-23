@@ -22,6 +22,7 @@ export const HALF_ANGLE = .87
 export const PLANT = 2 * HZ
 export const CHARGE = HZ
 export const WINDOW = 84
+export const recoveryTicks = (tagged: number) => tagged & 2 ? 72 : 48
 const CATCH = 29
 const layouts = [
   [...site.walls, site.door, site.inner], [...site.walls, site.inner],
@@ -34,6 +35,7 @@ type Guard = {
   facing: number
   patrol: number
   target: number | null
+  recovery: number
 }
 export type SiteFrame = {
   tick: number
@@ -47,13 +49,14 @@ export type SiteFrame = {
   open: boolean
   planted: number
   cancelled: number
+  targetSince: number
 }
 
 function initial(round: number): SiteFrame {
   return {
     tick:0, actors:Array.from({length:round},()=>site.spawn),
-    guard:{ pos:site.post, facing:Math.PI, patrol:1, target:null },
-    tagged:0, diverted:false, charge:0, remaining:0, breached:false, open:false, planted:0, cancelled:0
+    guard:{ pos:site.post, facing:Math.PI, patrol:1, target:null, recovery:0 },
+    tagged:0, diverted:false, charge:0, remaining:0, breached:false, open:false, planted:0, cancelled:0, targetSince:0
   }
 }
 
@@ -80,33 +83,46 @@ export function sightRange(from: Point, angle: number, outer: boolean, inner=out
 }
 
 export function sees(guard: Guard, p: Point, outer: boolean, inner=outer) {
+  if (guard.recovery) return false
   const angle = Math.atan2(p.y-guard.pos.y,p.x-guard.pos.x)
   return Math.cos(angle-guard.facing)>=Math.cos(HALF_ANGLE) &&
     distance(p,guard.pos)<=sightRange(guard.pos,angle,outer,inner)
 }
 
-function pursue(g: Guard, actors: Point[], tagged: number, outer: boolean, open: boolean): Guard {
-  // Acquire exactly once per run. Simultaneous sightings favor the oldest recording.
-  if (tagged) return g
+function pursue(g: Guard, actors: Point[], tagged: number, outer: boolean, open: boolean, alarm: boolean): Guard {
+  if (g.recovery) return {...g,recovery:g.recovery-1,target:null}
+  const visible = (i: number) => !(tagged & (1<<i)) && sees(g,actors[i],outer,open)
+  // Maintain visual lock. Equal-distance newcomers lose to the earlier recording.
   let target = g.target
-  if (target===null) {
-    const first = actors.findIndex(p=>sees(g,p,outer,open))
-    if (first>=0) target=first
+  if (target===null || !visible(target)) {
+    target = null
+    let best = Infinity
+    for (let i=0;i<actors.length;i++) {
+      const d = distance(actors[i],g.pos)
+      if (d<best && visible(i)) { best=d; target=i }
+    }
   }
-
+  // The plant broadcasts its location even outside the cone.
+  if (target===null && alarm) target=actors.length-1
   let patrol = g.patrol
+  const returning = Math.abs(g.pos.x-site.post.x)>3
   let aim: Point
   if (target!==null) aim = actors[target]
+  else if (returning) aim = site.post
   else {
     if (g.pos.y>=462) patrol=-1
     if (g.pos.y<=350) patrol=1
     aim = {x:site.post.x,y:g.pos.y+patrol*3}
   }
+  // Line up with the entry instead of trying to walk through the jamb.
+  if (open && g.pos.x<site.door.x && aim.x>site.door.x && Math.abs(g.pos.y-408)>31) {
+    aim={x:682,y:408}
+  }
   const delta = {x:aim.x-g.pos.x,y:aim.y-g.pos.y}
-  const speed = target!==null ? 3.8 : 1.1
+  const speed = target!==null ? 3.8 : returning ? 3 : 1.1
   const pos = moveRunner(site.bounds,solids(outer,open),g.pos,delta,Math.min(speed,distance(g.pos,aim)))
-  const facing = target===null ? Math.PI : Math.atan2(delta.y,delta.x)
-  return {pos,facing,patrol,target}
+  const facing = target===null && !returning ? Math.PI : Math.atan2(delta.y,delta.x)
+  return {pos,facing,patrol,target,recovery:0}
 }
 
 export type SitePhase = 'ready' | 'running' | 'caught' | 'timeout' | 'won'
@@ -144,12 +160,15 @@ export class SiteGame {
     const player = moveRunner(site.bounds,solids(outer,f.open),f.actors[live],direction)
     const actors = [...this.tracks.map(track=>at(track,tick)),player]
     let tagged = f.tagged
-    const guard = pursue(f.guard,actors,tagged,outer,f.open)
-    // The guard's body remains hazardous, even when the decoy owns the lock.
-    const caught = near(player,guard.pos,CATCH)
-    const target = guard.target
-    if (target!==null && target<live && near(actors[target],guard.pos,CATCH)) {
-      tagged |= 1<<target
+    let guard = pursue(f.guard,actors,tagged,outer,f.open,f.planted>0)
+    const caught = !f.guard.recovery && near(player,guard.pos,CATCH)
+    if (!f.guard.recovery) {
+      for (let i=0;i<live;i++) {
+        if (!(tagged & (1<<i)) && near(actors[i],guard.pos,CATCH)) {
+          tagged |= 1<<i
+          guard = {...guard,target:null,recovery:recoveryTicks(tagged)}
+        }
+      }
     }
     const diverted = f.diverted || (guard.target===0 && guard.pos.x<=395 &&
       near(actors[0],site.bait,40) && !(tagged&1))
@@ -162,7 +181,8 @@ export class SiteGame {
     const open = f.open || (operator && (remaining>0 || breached) && near(actors[1],site.pad,35))
     const planted = live===2 && open && space && near(player,site.plant,52) ? f.planted+1 : 0
     const cancelled = planted ? 0 : f.planted ? HZ : Math.max(0,f.cancelled-1)
-    this.frames.push({tick,actors,guard,tagged,diverted,charge,remaining,breached,open,planted,cancelled})
+    const targetSince = guard.target===f.guard.target ? f.targetSince : tick
+    this.frames.push({tick,actors,guard,tagged,diverted,charge,remaining,breached,open,planted,cancelled,targetSince})
     if (caught) this.phase='caught'
     else if (planted===PLANT) this.phase='won'
     else if ((live===0 && diverted) || (live===1 && open)) {

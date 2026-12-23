@@ -1,11 +1,12 @@
 export type Cue = 'pad' | 'gate' | 'save' | 'tick' | 'miss' | 'win' | 'cross' | 'stage' | 'rewind' |
-  'alert' | 'scan' | 'charge' | 'urgent' | 'tag'
+  'alert' | 'scan' | 'switch' | 'charge' | 'urgent' | 'tag'
 
 type Note = [frequency: number, duration: number, delay?: number, endFrequency?: number, wave?: OscillatorType]
 
 const notes: Record<Cue, Note[]> = {
   alert: [[270,.19,0,820,'triangle'],[330,.19,.18,990,'triangle'],[110,.35,0,55]],
   scan: [[185,.2,0,470,'triangle'],[370,.18,.13,740]],
+  switch: [[740,.16,0,494,'triangle'],[494,.16,.12,330],[740,.18,.23,990]],
   charge: [[740,.08],[370,.11,.04]],
   urgent: [[1100,.095,0,1380,'triangle'],[130,.14,0,64]],
   tag: [[185,.29,0,43,'triangle'],[96,.21,.08,41]],

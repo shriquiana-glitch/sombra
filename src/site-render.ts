@@ -3,7 +3,7 @@ import type { Point } from './level'
 import { box, glow, polygon, spark } from './scenery'
 import { surface } from './surface'
 import { colors, runner } from './render'
-import { CHARGE, HALF_ANGLE, PLANT, WINDOW, sightRange, site, type SiteFrame, type SiteGame } from './site'
+import { CHARGE, HALF_ANGLE, PLANT, WINDOW, recoveryTicks, sightRange, site, type SiteFrame, type SiteGame } from './site'
 
 type Pen = CanvasRenderingContext2D
 const red = '#ff514b', gold = colors.goal, ink = '#100f24'
@@ -29,9 +29,9 @@ function text(c:Pen,p:Point,label:string,color:string,size=16) {
 
 function cone(c:Pen,frame:SiteFrame,t:number) {
   const g=frame.guard
-  if (g.target!==null) return
+  if (g.recovery) return
   const {x,y}=g.pos
-  const hue='#ff9652'
+  const hue=g.target===null?'#ff9652':red
   c.save()
   c.beginPath()
   c.rect(site.bounds.x,site.bounds.y,site.bounds.w,site.bounds.h)
@@ -57,7 +57,8 @@ function cone(c:Pen,frame:SiteFrame,t:number) {
 function defender(c:Pen,frame:SiteFrame,t:number) {
   const {pos,facing,target}=frame.guard
   const {x,y}=pos
-  const hue=target===null?'#ff9852':red
+  const hue=frame.guard.recovery?'#92a0c1':target===null?'#ff9852':red
+  const age=(frame.tick-frame.targetSince)/HZ
   if (target!==null) {
     const prey=frame.actors[target]
     const center={x:prey.x,y:prey.y-24}
@@ -80,6 +81,15 @@ function defender(c:Pen,frame:SiteFrame,t:number) {
     c.restore()
     circle(c,center,35,ink,6)
     circle(c,center,35,color,3)
+    if (age<.65) {
+      c.save()
+      c.globalAlpha=1-age/.65
+      circle(c,center,38+age*82,color,6)
+      glow(c,center.x,center.y,84,color+'99')
+      c.restore()
+      const name=target===frame.actors.length-1?'YOU!':'SHADOW '+(target+1)
+      text(c,{x:Math.max(153,Math.min(990,x)),y:y-56},name,color,19)
+    }
     const badge={x:prey.x,y:Math.max(206,prey.y-96)}
     box(c,ink,badge.x-19,badge.y-19,38,38,19)
     circle(c,badge,18+Math.sin(t*8)*2,color,3)
@@ -103,7 +113,8 @@ function defender(c:Pen,frame:SiteFrame,t:number) {
   box(c,hue,-4,-10,18,20,8)
   box(c,'#fffbdc',6,-6,5,12,2)
   c.restore()
-  if (frame.tagged) circle(c,pos,31,colors.A,2)
+  if (frame.guard.recovery) circle(c,pos,35,'#e7deff',3,frame.guard.recovery/recoveryTicks(frame.tagged))
+  if (frame.targetSince>0 && target===null && age<.4) circle(c,pos,35+age*60,'#ffffffaa',3)
 }
 
 function gate(c:Pen, door:typeof site.door, color:string, open:boolean, icon:string) {
@@ -224,6 +235,13 @@ export function siteRenderer(canvas:HTMLCanvasElement) {
     f.actors.forEach((p,i)=>{
       const color=i===live?'#fff9ed':palette[i]
       const past=game.replay(f.tick-1).actors[i]
+      if (f.tagged & (1<<i)) {
+        c.save()
+        c.globalAlpha=.24
+        runner(c,p,color,t,false,1,false)
+        c.restore()
+        return
+      }
       for (let k=2;k<=Math.min(20,f.tick);k+=2) {
         const trail=game.replay(f.tick-k).actors[i]
         box(c,color+'66',trail.x-2,trail.y-2,8-k*.25,8-k*.25,4)

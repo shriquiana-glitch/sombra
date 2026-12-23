@@ -29,7 +29,7 @@ Watch the three-second bait demo or move to skip it. It uses a separate simulati
 2. Take the lower route. Once the decoy has diverted the patrol, stand on green P for one second. Wait for the ring to fill and go right to the pink KEY. This records your second shadow.
 3. Go below the chase and turn toward the green gate. It stays powered while your shadow holds P and for 1.4 seconds afterward. Enter before the ring runs out. Your crossing latches the gate and KEY unlocks the second gate. Hold Space on SITE for two continuous seconds to fill the ring. Leaving or releasing cancels progress.
 
-The guard locks onto the first runner it sees for the entire run. A line and an exclamation mark identify the target. If two runners enter sight on the same tick, the earlier recording wins the tie. Once the guard reaches the decoy, it stays there. Touching the guard still gets you caught.
+The guard follows its visible target. When it loses sight or recovers from a tag, it can switch to the nearest visible runner. Ties favor earlier recordings. Planting attracts an unoccupied guard. Watch the colored line, target flash and exclamation mark. Each runner has a distinct pursuit sound. Contact is dangerous outside the recovery window.
 
 ### Controls and scores
 

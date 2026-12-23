@@ -6,13 +6,14 @@ export function siteEffect(before:SiteFrame,after:SiteFrame) {
   let shake=0
   let cue:Cue|undefined
   const target=after.guard.target
-  if (after.planted===PLANT) {
+  if (target!==before.guard.target) {
+    const live=target===after.actors.length-1
+    cue=target===null ? (after.guard.recovery?'tag':'rewind') :
+      live?'alert':target===0?'scan':'switch'
+    shake=live?8:3
+  } else if (after.planted===PLANT) {
     cue='win'
     shake=6
-  } else if (target!==null && target!==before.guard.target) {
-    const live=target===after.actors.length-1
-    cue=live?'alert':'scan'
-    shake=live?8:3
   } else if (!before.open && after.open) cue='gate'
   else if (after.charge===CHARGE && before.charge<CHARGE) cue='cross'
   else if (after.charge===1) cue='pad'
@@ -35,7 +36,8 @@ export function sitePrompt(game: SiteGame) {
   const onSite = runner===2 && near(f.actors[runner],site.plant,52)
   const caught = game.phase==='caught'
   const failed = caught || game.phase==='timeout'
-  const state = hunting ? 'On you!' : f.guard.target===null ? 'Patrol' : 'Decoy locked'
+  const state = hunting ? 'On you!' : f.guard.recovery ? 'Recovering' :
+    f.guard.target===null ? 'Patrol' : 'On shadow '+(f.guard.target+1)
 
   let task = 'Draw the patrol away'
   let hint = 'Enter the orange cone, then run up and left to BAIT'
@@ -69,9 +71,9 @@ export function sitePrompt(game: SiteGame) {
       hint='R to retry sooner or Z to hold P longer'
     }
   }
-  if (runner && hunting) {
-    task='You were seen first!'
-    hint='Retry with R · Let your shadow lead'
+  if (runner && hunting && !onSite) {
+    task='Guard on you!'
+    hint=f.diverted ? 'Keep moving!' : 'Let your shadow draw the patrol'
   }
   if (failed) {
     task=caught?'Caught by the patrol':'Time expired'

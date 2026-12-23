@@ -76,7 +76,7 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
   run('KeyD',158)
   run('KeyW',24)
   run('KeyD',116)
-  run('Space',60)
+  run('Space',15)
   run('',1)
   expect(element('#objective').textContent).toBe('Plant cancelled')
   run('Space',120)

@@ -17,6 +17,7 @@ const training = new Game()
 const op = new SiteGame()
 const demo = baitDemo()
 let demoStart: number | undefined
+let demoTick=0
 const drawTraining = renderer(canvas,training.level)
 const drawSite = siteRenderer(canvas)
 const scores = el('#scores'), times = el('#times'), soundButton = el('#sound')
@@ -117,6 +118,7 @@ function step(now:number) {
     if (training.phase==='won') {
       stage='site'
       demoStart=now
+      demoTick=0
       clearInput()
     }
   } else {
@@ -125,6 +127,7 @@ function step(now:number) {
     op.step(input,planting)
     if (op.round!==round) sound.play(round===1?'save':'gate')
     else if (failed()) {
+      if (before.guard.target!==op.current.guard.target) effect(before,op.current,now)
       intensity=12
       shakeEnd=now+270
       sound.play('miss')
@@ -234,8 +237,8 @@ function ui(now:number,playing:boolean) {
     label(level,'02   /   Site Take')
     label(progress,'Bait demo')
     progress.classList.remove('danger')
-    label(objective,'The guard locks on to the first runner')
-    label(hint,'Your shadow is the bait')
+    label(objective,'Your shadow is the bait')
+    label(hint,'Watch the line. The guard can switch targets.')
     label(timer,'DEMO')
     bar.hidden=false
     bar.style.setProperty('--time',String((now-demoStart)*HZ/(1000*demo.current.tick)))
@@ -290,6 +293,8 @@ function frame(now:number) {
     const tick=Math.floor((now-demoStart)*HZ/1000)
     if (tick<demo.current.tick) {
       ui(now,false)
+      for(let i=demoTick+1;i<=tick;i++) effect(demo.replay(i-1),demo.replay(i),now)
+      demoTick=tick
       drawSite(demo,demo.replay(tick),now/1000,0,true)
       requestAnimationFrame(frame)
       return
