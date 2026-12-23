@@ -35,3 +35,13 @@ One player reported seeing a missed round despite following the hold instruction
 I added movement guidance, a pause symbol and crossing indicator, a save prompt, a short rewind of the saved route, and previews of earlier recordings. Timing rings read consecutive pad samples rather than guessing the duration of a visit. A failure silhouette shows the intended destination.
 
 Audio is synthesized with Web Audio oscillators and gain envelopes on the user's device. The sound toggle, gate and switch events, saved routes, last three seconds, failure and victory all work independently of simulation timing. Automated checks cover cue scheduling, separate pad visits and the silent fallback. They cannot establish that the mix is audible or comfortable at a booth.
+
+## Milestone 2.3 · One Team
+
+The playtest fix passed 16 tests and the production build. Feedback and sound passed 19 tests and the build. I toggled mute in the IDE Browser and checked the accessible label in both states.
+
+I implemented a variable-speed presentation clock over the three winning Chain Reaction tracks, plus camera movement, gate pulses, colored trails, slow motion, confetti and replay controls. Both level times contribute to a local ranking. Only the winning transition saves scores.
+
+I inspected a simulated crossing in the IDE Browser using a temporary replay page. That page omitted a character encoding declaration and showed corrupted legend symbols. I used numeric HTML references for the production legend and removed the temporary page. I also corrected a potential single-frame flash of the result before playback. Unit tests check the replay against recorded positions. A separate controller test uses a stub display and clock. Real speaker volume, human playthrough time and booth conditions still need validation.
+
+The first complete controller test exceeded Vitest's five-second timeout during a slow full-suite run. I raised only that integration test's timeout to 60 seconds. All gameplay clocks and assertions stayed unchanged.

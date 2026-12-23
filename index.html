@@ -46,8 +46,15 @@
       <div id="clock"><strong></strong><div id="bar"></div></div>
       <div id="objective"></div>
     </section>
+    <section id="replay" hidden aria-label="Final replay">
+      <h2>One Team</h2>
+      <div id="reel"><div></div></div>
+      <p><span>&#9679; Shadow 1</span><span>&#9632; Shadow 2</span><span>&#9670; You</span></p>
+    </section>
     <div id="action" aria-live="polite">
       <button id="play"><span id="symbol">▶</span><span id="label">Start run</span><kbd id="key">Enter</kbd></button>
+      <button id="watch" hidden>↻ Replay</button>
+      <button id="skip" hidden>Skip replay <kbd>Space</kbd></button>
       <p id="hint" hidden></p>
     </div>
     <footer>

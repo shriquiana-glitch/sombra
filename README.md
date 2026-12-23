@@ -20,9 +20,9 @@ Open [the game](http://127.0.0.1:5173/) in a desktop browser. Click **Start run*
 - Cross the cyan gate, stop on the pink square and press Space. Your second shadow will join the first.
 - Cross both gates and stand at the gold beacon while two distinct shadows hold the switches in either order. The win is automatic.
 - A check and a solid line indicate occupancy. Chevrons indicate an open gate. A gate stays open while any runner overlaps the doorway.
-- Space ends a running round immediately. Ten seconds also ends the round. Missing the required switch or ending the final run without winning yields a retry.
+- Space saves a recording early. In Chain Reaction the first two runs ignore premature Space presses. Each round ends at ten seconds. Missing the required switch or ending the final run without winning yields a retry.
 - **R** retries just this round. **Z** discards the current attempt and reopens the last recorded round, keeping older shadows. **Shift+R** restarts the current level from round one.
-- Press **Enter** after the first win to begin Chain Reaction. After the second win, **Enter** starts a new game.
+- Press **Enter** after the first win to begin Chain Reaction. At the final results screen, **Enter** starts a new game.
 
 ## Chain Reaction
 
@@ -31,6 +31,12 @@ Open [the game](http://127.0.0.1:5173/) in a desktop browser. Click **Start run*
 3. Follow the lower lane through both temporary gates while your shadows open them. Wait for A and B to open, then turn up at the far right to reach the beacon.
 
 The arrow forecasts a runner moving right from the start. It uses the same speed, collisions and recorded shadows as the next attempt. It cannot operate a real switch or hold a real gate open. During these two setup runs, Space only saves on the correct endpoint after the crossing. Pressing it early leaves the clock running. Leave P or Q when the arrow changes color and reach A or B before time runs out.
+
+## One Team
+
+Finishing Chain Reaction automatically replays the three winning routes from that level. The camera follows the gold runner. Pulses show gate crossings, and the last stretch plays in slow motion. Press **Space**, **Enter** or **Escape**, or click **Skip replay**, to see your results immediately. Click **Replay** on the results screen to watch again. The presentation takes 6.6 to 9.5 seconds and adds nothing to your score.
+
+The final time is the sum of the six accepted recordings, measured in simulation ticks. Each displayed time is rounded separately. The trophy shows the current level's five fastest distinct times during play and combined times on the results screen. The title shows combined times once available. Identical totals share a rank. No names are collected.
 
 ## Booth setup
 
@@ -46,7 +52,7 @@ npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
 
 Open [the local preview](http://127.0.0.1:4173/) and select full screen in the browser. Six accepted runs take at most 60 seconds of running time. Planning and retries can extend the session. The title returns after 45 seconds without input.
 
-Click the trophy to see the five fastest distinct totals for the current level. Only accepted runs count. Times persist in localStorage for that browser profile and origin. Use the same port throughout the event. If storage is unavailable, times last until page reload.
+Times persist in localStorage for that browser profile and origin. Use the same port throughout the event. If storage is unavailable, times last until page reload.
 
 ## Implementation and verification
 
@@ -55,6 +61,7 @@ Click the trophy to see the five fastest distinct totals for the current level. 
 - `src/main.ts` handles fixed steps, screens and idle reset. Input, scores and Canvas rendering live in separate modules.
 - `tests/game.test.ts` plays Dusk Relay with direction inputs. The three accepted runs take 71, 182 and 308 ticks. This is one solution.
 - `tests/chain.test.ts` plays Chain Reaction with a 40-tick pause on each temporary switch. It also checks early and late crossings, the one-tick entry boundaries and replacement of saved tracks.
+- `tests/feedback.test.ts`, `tests/replay.test.ts` and `tests/session.test.ts` cover cues, exact replay samples, local ranks and the two-level flow using a simulated browser interface.
 - Fewer runs cannot win. A run contributes at most one shadow to later rounds. The goal predicate needs different shadow indices for the two disjoint switch areas. With zero or one earlier recording no such pair exists, regardless of the player's path.
 
 See [AI_SHOWCASE.md](AI_SHOWCASE.md) for the development log. Licensed under [MIT](LICENSE).

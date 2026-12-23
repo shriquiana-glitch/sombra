@@ -1,5 +1,6 @@
 import { at, circuitState, HZ, near, RADIUS, type Game, type Track } from './game'
 import { windows } from './feedback'
+import type { Playback } from './replay'
 import { links, type Point, type Circuit, type Level } from './level'
 import { box, glow, polygon, scenery, spark } from './scenery'
 
@@ -265,6 +266,55 @@ function rewind(c: Pen, game: Game, elapsed: number, t: number) {
   runner(c,track[tick],elapsed<.07 ? '#fff9ed' : color,t,true,-1,false)
 }
 
+function celebration(c: Pen, origin: Point, age: number) {
+  if (age<0 || age>1.45) return
+  const palette = [colors.A,colors.B,colors.goal,'#fff8e0']
+  c.save()
+  c.globalAlpha = Math.min(1,1.45-age)
+  for (let i=0;i<60;i++) {
+    const theta = i*2.4
+    const speed = 80+i%11*21
+    const x = origin.x+Math.cos(theta)*speed*age
+    const y = origin.y+(Math.sin(theta)*speed-115)*age+160*age*age
+    spark(c,x,y,4+i%7,palette[i%4])
+  }
+  c.restore()
+}
+
+function replayTrails(c: Pen, game: Game, scene: Playback) {
+  const palette = [colors.A,colors.B,colors.goal]
+  const tracks = [...game.tracks,game.path]
+  tracks.forEach((track,index)=>{
+    c.save()
+    c.lineCap = 'round'
+    c.lineJoin = 'round'
+    c.strokeStyle = palette[index]
+    for (let band=0;band<6;band++) {
+      const last = scene.tick-band*7
+      if (last<=0) break
+      c.lineWidth = 8-band
+      c.globalAlpha = .82-band*.11
+      c.beginPath()
+      for (let k=last;k>=Math.max(0,last-7);k--) {
+        const p = at(track,k)
+        c.lineTo(p.x,p.y+(index-1)*7)
+      }
+      c.stroke()
+    }
+    c.restore()
+  })
+  for (const {link,age} of scene.pulses) {
+    c.save()
+    c.globalAlpha = 1-age/.45
+    const {x,y,w,h} = link.door
+    for (const point of [link.pad,{x:x+w/2,y:y+h/2}]) {
+      ring(c,point.x,point.y,25+age*119,colors[link.id],5)
+      glow(c,point.x,point.y,83,colors[link.id]+'99')
+    }
+    c.restore()
+  }
+}
+
 export function renderer(canvas: HTMLCanvasElement, level: Level) {
   const c = canvas.getContext('2d')!
   const background = document.createElement('canvas')
@@ -281,20 +331,40 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
   resize()
   window.addEventListener('resize',resize)
 
-  return (game: Game, t: number, savedAt = -Infinity) => {
+  let previousPhase: Game['phase'] = 'title'
+  let winTime = 0
+  return (game: Game, t: number, savedAt = -Infinity, scene?: Playback) => {
     if (game.level !== level) {
       level = game.level
       resize()
     }
+    const tick = scene?.tick ?? game.tick
+    const player = scene?.player ?? game.player
     c.save()
-    c.resetTransform()
-    c.drawImage(background,0,0)
+    if (scene) {
+      const focus = 576 + (player.x-576)*.32
+      const zoom = 1.04 + .036*scene.progress
+      c.translate(focus,395)
+      c.scale(zoom,zoom)
+      c.translate(-focus,-395)
+    }
+    c.save()
+    if (scene) {
+      const scale = Math.min(canvas.width/1152,canvas.height/760)
+      c.drawImage(background,576-canvas.width/(2*scale),380-canvas.height/(2*scale),
+        canvas.width/scale,canvas.height/scale)
+    } else {
+      c.resetTransform()
+      c.drawImage(background,0,0)
+    }
     c.restore()
     const title = game.phase === 'title'
-    const won = game.phase === 'won'
+    const won = game.phase === 'won' && (!scene || scene.finishAge>=0)
+    if (game.phase==='won' && previousPhase!=='won') winTime=t
+    previousPhase=game.phase
     const [a,b] = level.circuits
-    const shadows = title ? [a.pad,b.pad] : game.shadows
-    const all = [...shadows,game.player]
+    const shadows = title ? [a.pad,b.pad] : scene?.shadows ?? game.shadows
+    const all = [...shadows,player]
     if (title) {
       demoPath(c,level.spawn,[{x:218,y:398},a.pad],colors.A)
       demoPath(c,level.spawn,[{x:246,y:438},{x:522,y:438},b.pad],colors.B)
@@ -313,6 +383,7 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
       polygon(c,color,x-9,y+21,x,y+21,x+10,y+30,x,y+39,x-9,y+39,x+1,y+30)
     }
     beacon(c,level.goal,shadows.length===2 && level.circuits.every(l=>shadows.some(s=>near(s,l.pad))),t)
+    if (scene) replayTrails(c,game,scene)
     if (game.phase==='ready') game.tracks.forEach((track,i)=>{
       c.save()
       c.globalAlpha=.56
@@ -322,23 +393,24 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
     })
     function draw(p: Point, i: number, live: boolean) {
       const track = live ? game.path : game.tracks[i]
-      const color = live ? '#fff9ed' : colors[level.circuits[i].id]
-      const previous = track ? at(track,Math.max(0,game.tick-1)) : p
-      if (track) {
-        for (let k=2;k<20 && k<=game.tick;k+=2) {
-          const past = at(track,game.tick-k)
+      const color = live ? (scene ? colors.goal : '#fff9ed') : colors[level.circuits[i].id]
+      const previous = track ? at(track,Math.max(0,tick-1)) : p
+      if (track && !scene) {
+        for (let k=2;k<20 && k<=tick;k+=2) {
+          const past = at(track,tick-k)
           box(c,color+'66',past.x-3,past.y-3,8-k*.3,8-k*.3,4)
         }
       }
-      runner(c,p,color,t,game.phase==='running' && !near(previous,p,0),p.x<previous.x?-1:1,live)
+      runner(c,p,color,t,(game.phase==='running' || !!scene) && !near(previous,p,0),p.x<previous.x?-1:1,live)
     }
     shadows.forEach((p,i)=>draw(p,i,false))
-    draw(game.player,0,true)
+    draw(player,0,true)
     rewind(c,game,t-savedAt,t)
     guide(c,game,t)
     if (game.phase==='failed' || won) {
-      const {x,y} = game.player
+      const {x,y} = player
       if (won) {
+        celebration(c,player,scene ? scene.finishAge : t-winTime)
         for(let i=0;i<22;i++) {
           const r = 40+(i*21+t*46)%110
           spark(c,x+Math.sin(i*8)*r,y+Math.cos(i*8)*r,9-r/22,colors.goal)
@@ -357,5 +429,6 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
       const x = (i*307+t*7)%1152, y = 739-((i*151+t*10)%700)
       if (y<192 || y>590 || x<60 || x>1092) spark(c,x,y,2.6+Math.sin(i+t*2),'#ffe7bc99')
     }
+    c.restore()
   }
 }
