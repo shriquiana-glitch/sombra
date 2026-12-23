@@ -31,6 +31,34 @@ function second(game: Game, hold = 40) {
 }
 
 describe('Chain Reaction', () => {
+  it('keeps playing when Space is pressed on P or Q and saves on A and B', () => {
+    const game = new Game(chain)
+    game.restart()
+    for (const round of [1, 2]) {
+      if (round === 2) run(game, right, 137)
+      run(game, up, round === 1 ? 80 : 39)
+      expect(game.windowReached).toBe(false)
+      game.lockIn()
+      expect(game.phase).toBe('running')
+      run(game, wait, 40)
+      expect(game.target).toBe(game.endpoint)
+      game.lockIn()
+      expect(game.phase).toBe('running')
+      run(game, right, round === 1 ? 216 : 105)
+      game.lockIn()
+      expect(game.round).toBe(round + 1)
+    }
+  })
+
+  it('still times out on a temporary pad even after a successful crossing', () => {
+    const game = new Game(chain)
+    game.restart()
+    run(game, up, 80)
+    run(game, wait, LIMIT)
+    expect(game.windowReached).toBe(true)
+    expect(game.phase).toBe('failed')
+    expect(game.tracks).toHaveLength(0)
+  })
   it('solves all three rounds with directions, waits and lock-ins', () => {
     const game = first()
     expect(game.round).toBe(2)

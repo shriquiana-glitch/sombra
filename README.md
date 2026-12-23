@@ -30,7 +30,7 @@ Open [the game](http://127.0.0.1:5173/) in a desktop browser. Click **Start run*
 2. Go right through P and turn up into the opening just past the gate. Hold the violet diamond Q until the arrow enters its gate, then go right to B and press Space.
 3. Follow the lower lane through both temporary gates while your shadows open them. Wait for A and B to open, then turn up at the far right to reach the beacon.
 
-The arrow forecasts a runner moving right from the start. It uses the same speed, collisions and recorded shadows as the next attempt. It cannot operate a real switch or hold a real gate open. If it never gets inside the relevant gate, the recording fails even if you finish on A or B. Holding longer gives the next runner more leeway. Only A and B can be saved as endpoints.
+The arrow forecasts a runner moving right from the start. It uses the same speed, collisions and recorded shadows as the next attempt. It cannot operate a real switch or hold a real gate open. During these two setup runs, Space only saves on the correct endpoint after the crossing. Pressing it early leaves the clock running. Leave P or Q when the arrow changes color and reach A or B before time runs out.
 
 ## Booth setup
 

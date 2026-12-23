@@ -67,6 +67,10 @@ export class Game {
     return !this.assist || this.preview.x + RADIUS > this.assist.door.x
   }
   get target() { return this.windowReached ? this.endpoint : this.assist }
+  get canLock() {
+    return this.round < 3 && this.windowReached && this.level.circuits.some(({ pad }) =>
+      near(this.player, pad) && this.tracks.every(track => !near(at(track, LIMIT), pad)))
+  }
   get total() { return this.tracks.reduce((n, track) => n + track.length - 1, this.tick) }
 
   restart() {
@@ -101,12 +105,15 @@ export class Game {
     else if (this.tick === LIMIT) this.finish()
   }
 
+  lockIn() {
+    // P and Q prepare a crossing. Space there must not discard a viable attempt.
+    if (this.assist && !this.canLock) return
+    this.finish()
+  }
+
   finish() {
     if (this.phase !== 'running') return
-    // A saved endpoint must hold a new pad, or the next round could be unwinnable.
-    const valid = this.level.circuits.some(({ pad }) => near(this.player, pad) &&
-      this.tracks.every(track => !near(at(track, LIMIT), pad)))
-    if (this.round < 3 && valid && this.windowReached) {
+    if (this.canLock) {
       this.tracks.push(this.path)
       this.retry()
     } else {

@@ -25,3 +25,7 @@ The designer confirmed that the first build worked and approved the gameplay pha
 - The first test pass had one failure in 13 checks. I expected the replacement shadow at the exact center of Q on tick 240. It had started moving after tick 236 and was still on the pad. I checked the center at 236 and compared the two recordings for actual occupancy at 240. I added a separate one-tick boundary check for Q.
 - I inspected the title controls in the WebStorm IDE Browser and used a temporary local page to inspect the second board at a simulated tick. I removed that page after the visual check. Full keyboard playthroughs, human comprehension and booth timing still need playtesting.
 - The final run passed all 14 Vitest checks across both levels. TypeScript and the Vite production build also passed.
+
+## Chain Reaction playtest correction
+
+One player reported seeing a missed round despite following the hold instruction. The report did not identify the exact key sequence. The old instruction stayed visible after a successful crossing, and pressing Space on a temporary pad ended the attempt. I split the prompt into waiting, moving and saving, protected both setup runs from early Space presses, and distinguished a missed crossing from a missed endpoint. Regression tests exercise both pads and the timeout.

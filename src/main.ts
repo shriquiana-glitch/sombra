@@ -61,17 +61,19 @@ function updateScreen() {
   })
   const objective = element('#objective')
   objective.style.color = failed ? colors.B : palette[game.round-1]
-  const task = game.assist && game.endpoint ? 'Hold '+game.assist.id+' then lock in on '+game.endpoint.id :
-    ['Hold switch A','Pass the first gate and hold B','Reach the gold beacon'][game.round-1]
+  const task = game.assist ? 'Step on '+game.assist.id+' and wait for the arrow' :
+    ['Stand on A','Pass the first gate and stand on B','Reach the gold beacon'][game.round-1]
   objective.textContent = won ? (next ? 'Dusk Relay complete!' : 'Both levels complete!') :
-    failed ? 'Round missed' : task
+    failed ? 'Time to retry' : task
   hint.textContent = ready ? 'Move to start the clock' : ''
   if (won) hint.textContent = 'Level time  '+seconds(game.total)+' s'
   if (failed) {
     hint.textContent = task
     if (game.assist && game.endpoint) {
-      hint.textContent = game.windowReached ? 'Finish on '+game.endpoint.id :
-        'Hold '+game.assist.id+' until the arrow enters the gate'
+      objective.textContent = game.windowReached ? 'Time ran out before '+game.endpoint.id :
+        'The arrow missed gate '+game.assist.id
+      hint.textContent = game.windowReached ? 'Leave '+game.assist.id+' when the arrow changes color' :
+        'Wait on '+game.assist.id+' until the arrow enters'
     } else if (game.level===chain) hint.textContent = 'Retry or use Z to redo a shadow'
   }
 }
@@ -82,13 +84,22 @@ function updateTimer() {
   clock.style.color = left<=120 ? colors.B : '#fff9ed'
   element('#bar').style.setProperty('--time',String(left/LIMIT))
   if (game.phase==='running') {
-    const pad = game.target?.pad
-    const locked = pad && near(game.player,pad)
+    const locked = game.canLock
     hint.style.color = locked ? colors.goal : ''
+    const objective = element('#objective')
     if (game.assist && !game.windowReached) {
-      hint.textContent = locked ? 'Stay until the gold arrow enters the gate' :
-        'Stand on '+game.assist.id+' to open the gate for the gold arrow'
+      const onPad = near(game.player,game.assist.pad)
+      objective.style.color = colors[game.assist.id]
+      objective.textContent = onPad ? 'Stay on '+game.assist.id+' until the arrow enters' :
+        'Step on '+game.assist.id+' and wait for the arrow'
+      hint.textContent = onPad ? 'Release the movement keys and wait' :
+        'The gold arrow shows your next run'
     } else {
+      if (game.assist && game.endpoint) {
+        objective.style.color = colors[game.endpoint.id]
+        objective.textContent = locked ? 'Ready to save on '+game.endpoint.id :
+          game.assist.id+' complete! Move to '+game.endpoint.id
+      }
       hint.textContent = locked ? 'Press Space to lock in' :
         game.endpoint ? 'Stop on '+game.endpoint.id+' to record your shadow' :
           game.level===chain ? 'Cross P and Q, then turn up to the beacon' : 'Both shadows must hold their switches'
@@ -135,7 +146,7 @@ window.addEventListener('keydown',e=>{
   } else if (e.code==='KeyZ' && game.tracks.length) {
     act(()=>game.redoShadow())
   } else if (e.code==='Space' && game.phase==='running') {
-    act(()=>game.finish())
+    if (!game.assist || game.canLock) act(()=>game.lockIn())
   } else if (e.key==='Enter' || (e.code==='Space' && game.phase==='title')) {
     start()
   } else if (e.code==='Escape') showScores(false)
