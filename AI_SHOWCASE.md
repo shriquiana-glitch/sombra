@@ -53,3 +53,21 @@ The designer reported a lack of tension. I branched from the clean campaign comm
 I tested alternate paths. In an early build a straight sprint got caught and a long detour failed two ticks before planting finished. I added 24 recovery ticks after the second shadow is tagged. I also corrected a test route that grazed the key pad and could accidentally have started the next round. The test now checks the round number as well as the gate.
 
 All 28 tests and the production build passed. The site checks include pursuit, sight occlusion, a successful plant, interrupted planting, deterministic retries, exact playback and shadow replacement. I inspected the starting board and controls in the IDE Browser. Actual tension, reaction time and sound levels require a human playtest.
+
+## Mission branch · Tutorial and Site Take
+
+I started prototype/mission at af54e1e. The player liked both versions but reported slow play. I joined the tutorial and Site Take into one flow with automatic saves and a shared 115-second limit from first movement. The second shadow charges a temporary green gate and unlocks the pink inner gate. The planter must cross during the opening. I kept the former timed level as a simulation fixture.
+
+The bundled Chrome tracing daemon timed out on startup. I used the WebStorm IDE Browser and two temporary local test pages instead. The IDE viewport reported 582 × 523 even after a resize request, so I used a fixed 1920 × 1080 frame at device pixel ratio 1 for both measurements. Each used two scripted tracks and the same runner inputs, 30 warmup frames and 180 measured animation frames. These are isolated canvas measurements, without the full interface, on a scaled preview. They do not establish the cause of the reported slowdown or predict performance on another display.
+
+| Measurement | Site Take baseline | Integrated site renderer |
+|---|---:|---:|
+| Internal pixels | 1920 × 1080 | 1600 × 900 |
+| Median draw submission | 1.40 ms | 1.50 ms |
+| 95th percentile draw submission | 2.40 ms | 2.30 ms |
+| 95th percentile frame interval | 25.00 ms | 16.80 ms |
+| Mean frame rate | 62.8 fps | 69.2 fps |
+
+I capped the internal canvas at about 1.44 million pixels, shared the backing surface, reduced visual cone samples and limited idle redraws to 30 fps. The simulation rate and analytical vision test stay unchanged. The pixel cap trades some sharpness for less rendering work. Draw submission times were similar. I removed the temporary pages after measurement.
+
+I checked the title screen in the IDE Browser. The automated session test plays the six runs through simulated input, checks ranking and replay, and verifies the session limit despite retries. The suite passed 30 tests and the production build succeeded. A timed human playtest on the target PC is still needed.

@@ -1,295 +1,290 @@
 import './style.css'
-import { Game, HZ, LIMIT, near } from './game'
-import { chain, relay } from './level'
+import { Game, HZ, LIMIT } from './game'
 import { Movement } from './input'
 import { colors, renderer } from './render'
 import { record, readTimes } from './scores'
 import { Sound } from './sound'
 import { signals, cues } from './feedback'
-import { Replay } from './replay'
+import { SiteGame, PLANT, type SiteFrame } from './site'
+import { siteRenderer } from './site-render'
+import { siteEffect, sitePrompt } from './site-main'
 
-const element = (selector: string) => document.querySelector<HTMLElement>(selector)!
-let game = new Game()
+const el = (selector: string) => document.querySelector<HTMLElement>(selector)!
+const canvas = document.querySelector('canvas')!
 const movement = new Movement()
 const sound = new Sound()
-const soundButton = element('#sound')
-let savedAt = -Infinity
-const paint = renderer(document.querySelector('canvas')!,game.level)
-const play = element('#play')
-const hint = element('#hint')
-const clock = element('#clock')
-const scores = element('#scores')
-const times = element('#times')
-const seconds = (ticks: number) => (ticks/HZ).toFixed(2)
-const boards = new Map([relay,chain].map(level=>[level,readTimes(level)]))
-let totals = readTimes('both')
-let firstTime = 0
-let highlight: { replay: Replay; start: number; celebrated: boolean; lastPulse: number } | undefined
-const replayBar = element('#reel div')
-const finalWin = () => game.phase==='won' && game.level===chain
-let lastInput = performance.now()
-let previous = lastInput
-let pending = 0
-const IDLE_MS = 45_000
+const training = new Game()
+const op = new SiteGame()
+const drawTraining = renderer(canvas,training.level)
+const drawSite = siteRenderer(canvas)
+const scores = el('#scores'), times = el('#times'), soundButton = el('#sound')
+const play = el('#play'), watch = el('#watch'), skip = el('#skip')
+const clock = el('#clock'), timer = el('strong'), bar = el('#bar')
+const objective = el('#objective'), hint = el('#hint'), mission = el('#mission')
+const level = el('#level'), progress = el('#progress'), lock = el('#lock')
+const header = el('header'), hud = el('#hud'), footer = el('footer')
+const replayPanel = el('#replay'), reel = el('#reel div')
+const seconds = (ticks:number) => (ticks/HZ).toFixed(2)
+const IDLE_MS=45_000
+const MISSION_MS=115_000
+let stage: 'title' | 'training' | 'site' = 'title'
+let deadline=Infinity, expired=false
+let last=performance.now(), lastInput=last, lastPaint=-Infinity, pending=0
+let planting=false, savedAt=-Infinity
+let shakeEnd=0, intensity=0
+let best=readTimes('mission')
+let replay: {start:number; tick:number; stop:number} | undefined
 
-function toggleSound() {
-  sound.toggle()
-  soundButton.setAttribute('aria-pressed',String(sound.muted))
-  const label = sound.muted ? 'Enable sound' : 'Mute sound'
-  soundButton.setAttribute('aria-label',label)
-  soundButton.title = label+' (M)'
-  soundButton.blur()
-  lastInput = performance.now()
+const active = () => stage==='site' ? op : training
+const complete = () => stage==='site' && op.phase==='won'
+const score = () => training.total+op.total
+const failed = () => active().phase==='failed' || op.phase==='caught' || op.phase==='timeout'
+function label(element:HTMLElement,value:string) {
+  if (element.textContent!==value) element.textContent=value
 }
 
-function advance(action: () => void) {
-  const before = signals(game)
-  action()
-  for (const cue of cues(before,game)) {
-    sound.play(cue==='win' && finalWin() ? 'stage' : cue)
-    if (cue==='save') savedAt = performance.now()/1000
-  }
-  if (game.phase==='won') {
-    boards.set(game.level,record(game.level,boards.get(game.level)!,game.total))
-    if (finalWin()) {
-      totals = record('both',totals,firstTime+game.total)
-      beginReplay()
-    } else firstTime = game.total
-  }
-}
-
-function beginReplay() {
-  movement.clear()
-  highlight = {
-    replay: new Replay(game.level,game.tracks,game.path),
-    start: performance.now(), celebrated: false, lastPulse: -1
-  }
-}
-
-function endReplay() {
-  if (!highlight) return
-  if (!highlight.celebrated) sound.play('win')
-  highlight = undefined
-  pending = 0
-  previous = performance.now()
-  updateScreen()
-  updateTimer()
-}
-
-function showScores(open: boolean) {
-  const combined = finalWin() || (game.phase==='title' && totals.length>0)
-  const best = combined ? totals : boards.get(game.level)!
-  element('#times h2').textContent = combined ? 'Both levels · Top 5' : game.level.name
-  times.hidden = !open
+function showScores(open:boolean) {
+  times.hidden=!open
   scores.setAttribute('aria-expanded',String(open))
-  element('#best').textContent = best.length ? seconds(best[0])+' s' : 'Local times'
-  element('ol').replaceChildren(...Array.from({length:5},(_,i)=>{
-    const item = document.createElement('li')
-    if (finalWin() && best[i]===firstTime+game.total) item.className='current'
-    item.textContent = best[i] ? seconds(best[i])+' s' : '—'
+  label(el('#best'),best.length ? seconds(best[0])+' s' : 'Local times')
+  if (!open) return
+  el('ol').replaceChildren(...Array.from({length:5},(_,i)=>{
+    const item=document.createElement('li')
+    if (complete() && best[i]===score()) item.className='current'
+    item.textContent=best[i] ? seconds(best[i])+' s' : '—'
     return item
   }))
 }
 
-function updateScreen() {
-  const title = game.phase==='title'
-  const failed = game.phase==='failed'
-  const won = game.phase==='won'
-  const ready = game.phase==='ready'
-  const next = won && game.level === relay
-  element('#hud').classList.toggle('arrive',ready && game.round===1)
-  element('#lock').classList.remove('active','waiting')
-  if (game.phase!=='running') movement.clear()
+function clearInput() {
+  movement.clear()
+  planting=false
+  pending=0
+}
+
+function start(title=false) {
+  clearInput()
+  op.restart()
+  training.restart()
+  stage=title?'title':'training'
+  if (title) training.phase='title'
+  deadline=Infinity
+  expired=false
+  replay=undefined
+  shakeEnd=0
+  savedAt=-Infinity
+  last=lastInput=performance.now()
   showScores(false)
-  element('#replay').hidden = !highlight
-  element('#skip').hidden = !highlight
-  element('footer').hidden = !!highlight
-  scores.hidden = !!highlight
-  element('#watch').hidden = !finalWin() || !!highlight
-  element('#hud').classList.toggle('complete',finalWin())
-  element('header').hidden = !title
-  element('#hud').hidden = title || !!highlight
-  play.hidden = !!highlight || !(title || failed || won)
-  hint.hidden = title || !!highlight
-  element('#symbol').textContent = failed ? '↻' : '▶'
-  element('#label').textContent = failed ? 'Retry round' : next ? 'Next level' : won ? 'Play again' : 'Start run'
-  element('#key').textContent = failed ? 'R' : 'Enter'
-  element('#level').textContent = (game.level===relay ? '01' : '02')+'  /  '+game.level.name
-  const progress = element('#progress')
-  progress.textContent = 'Round '+game.round+' / 3'
-  const palette = [colors.A,colors.B,colors.goal]
-  palette.forEach((color,i)=>{
-    const pip = document.createElement('i')
-    if (i<game.round) pip.style.borderColor = color
-    if (i<game.round-1 || won) pip.style.background = color
-    progress.append(pip)
-  })
-  const objective = element('#objective')
-  objective.style.color = failed ? colors.B : palette[game.round-1]
-  const task = game.assist ? 'Step on '+game.assist.id+' and wait for the arrow' :
-    ['Stand on A','Pass the first gate and stand on B','Reach the gold beacon'][game.round-1]
-  objective.textContent = won ? (next ? 'Dusk Relay complete!' : 'Both levels complete!') :
-    failed ? 'Time to retry' : task
-  hint.textContent = ready ? 'Move to start the clock' : ''
-  if (won) hint.textContent = 'Level time  '+seconds(game.total)+' s'
-  if (finalWin()) {
-    const rank = totals.indexOf(firstTime+game.total)+1
-    element('#level').textContent = 'Dusk Relay + Chain Reaction'
-    progress.textContent = 'Local rank #'+rank
-    objective.textContent = 'One Team · Both levels complete!'
-    hint.textContent = seconds(firstTime)+' s  +  '+seconds(game.total)+' s'
-  }
-  if (failed) {
-    hint.textContent = task
-    if (game.assist && game.endpoint) {
-      objective.textContent = game.windowReached ? 'Time ran out before '+game.endpoint.id :
-        'The arrow missed gate '+game.assist.id
-      hint.textContent = game.windowReached ? 'Leave '+game.assist.id+' when the arrow changes color' :
-        'Wait on '+game.assist.id+' until the arrow enters'
-    } else if (game.level===chain) hint.textContent = 'Retry or use Z to redo a shadow'
+  if (!title) sound.play('stage')
+}
+
+function reset(kind:'retry'|'redo'|'restart') {
+  clearInput()
+  shakeEnd=0
+  savedAt=-Infinity
+  const game=active()
+  if (kind==='restart') game.restart()
+  else if (kind==='redo') {
+    if (game instanceof Game) game.redoShadow()
+    else game.redo()
+    sound.play('rewind')
+  } else game.retry()
+  last=lastInput=performance.now()
+}
+
+function effect(before:SiteFrame,after:SiteFrame,now:number) {
+  const {cue,shake}=siteEffect(before,after)
+  if (cue) sound.play(cue)
+  if (shake) {
+    intensity=shake
+    shakeEnd=now+270
   }
 }
 
-function updateTimer() {
-  if (finalWin()) {
-    clock.style.color = colors.goal
-    element('strong').textContent = seconds(firstTime+game.total)+' s'
-    return
-  }
-  const left = LIMIT-game.tick
-  element('strong').textContent = seconds(left)
-  clock.style.color = left<=120 ? colors.B : '#fff9ed'
-  element('#bar').style.setProperty('--time',String(left/LIMIT))
-  if (game.phase==='running') {
-    const locked = game.canLock
-    element('#lock').classList.toggle('active',locked)
-    element('#lock').classList.toggle('waiting',!locked)
-    hint.style.color = locked ? colors.goal : ''
-    const objective = element('#objective')
-    if (game.assist && !game.windowReached) {
-      const onPad = near(game.player,game.assist.pad)
-      objective.style.color = colors[game.assist.id]
-      objective.textContent = onPad ? 'Stay on '+game.assist.id+' until the arrow enters' :
-        'Step on '+game.assist.id+' and wait for the arrow'
-      hint.textContent = onPad ? 'Release the movement keys and wait' :
-        'The gold arrow shows your next run'
-    } else {
-      if (game.assist && game.endpoint) {
-        objective.style.color = colors[game.endpoint.id]
-        objective.textContent = locked ? 'Ready to save on '+game.endpoint.id :
-          game.assist.id+' complete! Move to '+game.endpoint.id
-      }
-      hint.textContent = locked ? 'Press Space to lock in' :
-        game.endpoint ? 'Stop on '+game.endpoint.id+' to record your shadow' :
-          game.level===chain ? 'Cross P and Q, then turn up to the beacon' : 'Both shadows must hold their switches'
+function step(now:number) {
+  const input=movement.sample()
+  if (stage==='training') {
+    const before=signals(training)
+    training.step(input)
+    // Touching an endpoint demonstrates the recording without an extra key.
+    if (training.phase==='running' && training.canLock) training.lockIn()
+    for (const cue of cues(before,training)) sound.play(cue)
+    if (training.round>before.round) savedAt=now/1000
+    if (training.phase==='won') {
+      stage='site'
+      clearInput()
     }
-  } else hint.style.color = ''
+  } else {
+    const before=op.current
+    const round=op.round
+    op.step(input,planting)
+    if (op.round!==round) sound.play(round===1?'save':'gate')
+    else if (failed()) {
+      intensity=12
+      shakeEnd=now+270
+      sound.play('miss')
+    } else {
+      effect(before,op.current,now)
+      if (complete()) {
+        best=record('mission',best,score())
+        showScores(false)
+        // The automatic highlight shares the time budget. Manual replays are post-game.
+        if (deadline-now>1200) replay={start:now+650,tick:0,stop:deadline}
+      }
+    }
+  }
+  if (active().phase!=='running') clearInput()
 }
 
-function act(action: () => void) {
-  savedAt = -Infinity
-  action()
-  pending = 0
-  previous = lastInput = performance.now()
-  updateScreen()
-  updateTimer()
-}
-function start() {
+function primary() {
   sound.unlock()
-  if (game.phase==='failed') act(()=>game.retry())
-  else if (game.phase==='won' || game.phase==='title') act(()=>{
-    game = new Game(game.phase==='won' && game.level===relay ? chain : relay)
-    game.restart()
-    sound.play('stage')
-  })
+  if (replay) replay=undefined
+  else if (stage==='title' || expired || complete()) start()
+  else if (failed()) reset('retry')
 }
 
-play.addEventListener('click',start)
-element('#skip').addEventListener('click',endReplay)
-element('#watch').addEventListener('click',()=>{
-  beginReplay()
-  updateScreen()
-})
+function toggleSound() {
+  sound.toggle()
+  const name=sound.muted?'Enable sound':'Mute sound'
+  soundButton.setAttribute('aria-pressed',String(sound.muted))
+  soundButton.setAttribute('aria-label',name)
+  soundButton.title=name+' (M)'
+  soundButton.blur()
+}
+play.addEventListener('click',primary)
 soundButton.addEventListener('click',toggleSound)
 scores.addEventListener('click',()=>{
-  lastInput = performance.now()
   showScores(times.hidden)
   scores.blur()
 })
+watch.addEventListener('click',()=>{
+  if (complete()) replay={start:performance.now(),tick:0,stop:Infinity}
+})
+skip.addEventListener('click',()=>{replay=undefined})
 window.addEventListener('pointerdown',e=>{
-  lastInput = performance.now()
+  lastInput=performance.now()
   if (!scores.contains(e.target as Node)) showScores(false)
 })
 window.addEventListener('keydown',e=>{
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
-  if (e.key==='Enter' && (document.activeElement===scores || document.activeElement===soundButton)) return
+  if (e.key==='Enter' && [scores,soundButton,watch].some(button=>document.activeElement===button)) return
   sound.unlock()
   if (e.code==='KeyM') toggleSound()
-  else if (highlight) {
-    if (e.code==='Space' || e.key==='Enter' || e.key==='Escape') endReplay()
-  }
-  else if (e.key==='Enter' && document.activeElement===element('#watch')) return
+  else if (replay) {
+    if (['Escape','Space','Enter'].includes(e.code)) replay=undefined
+  } else if (e.key==='Enter' || (stage==='title' && e.code==='Space')) primary()
+  else if (e.code==='Escape') showScores(false)
+  else if (expired || complete()) {
+    if (e.code==='KeyR') start()
+  } else if (e.code==='KeyR' && stage!=='title') reset(e.shiftKey?'restart':'retry')
+  else if (e.code==='KeyZ' && active().tracks.length) reset('redo')
+  else if (e.code==='Space' && stage==='site') planting=true
   else if (movement.press(e.code)) {
-    if (game.phase==='title') {
-      act(()=>game.restart())
+    if (stage==='title') {
+      start()
       movement.press(e.code)
     }
+    if (!Number.isFinite(deadline)) deadline=performance.now()+MISSION_MS
     if (!times.hidden) showScores(false)
-  } else if (e.code==='KeyR' && game.phase!=='title') {
-    act(()=>e.shiftKey ? game.restart() : game.retry())
-  } else if (e.code==='KeyZ' && game.tracks.length) {
-    act(()=>game.redoShadow())
-    sound.play('rewind')
-  } else if (e.code==='Space' && game.phase==='running') {
-    if (!game.assist || game.canLock) act(()=>advance(()=>game.lockIn()))
-  } else if (e.key==='Enter' || (e.code==='Space' && game.phase==='title')) {
-    start()
-  } else if (e.code==='Escape') showScores(false)
-  else return
+  } else return
   e.preventDefault()
-  lastInput = performance.now()
+  lastInput=performance.now()
 })
-window.addEventListener('keyup',e=>movement.release(e.code))
-window.addEventListener('blur',()=>movement.clear())
+window.addEventListener('keyup',e=>{
+  if (e.code==='Space') planting=false
+  movement.release(e.code)
+})
+window.addEventListener('blur',clearInput)
 
-function frame(now: number) {
-  if (highlight) {
-    const elapsed = Math.max(0,now-highlight.start)/1000
-    if (elapsed<highlight.replay.duration) {
-      const scene = highlight.replay.frame(elapsed)
-      if (scene.finishAge>=0 && !highlight.celebrated) {
-        highlight.celebrated=true
-        sound.play('win')
-      } else if (scene.pulses.some(p=>p.age<.1) && elapsed-highlight.lastPulse>.18) {
-        highlight.lastPulse=elapsed
-        sound.play('pad')
-      }
-      replayBar.style.transform='scaleX('+scene.progress+')'
-      paint(game,now/1000,savedAt,scene)
-      requestAnimationFrame(frame)
-      return
+function ui(now:number,playing:boolean) {
+  const title=stage==='title', site=stage==='site', won=complete()
+  const retry=failed() && !expired
+  const game=active()
+  header.hidden=!title
+  hud.hidden=title || playing
+  replayPanel.hidden=!playing
+  skip.hidden=!playing
+  footer.hidden=playing
+  scores.hidden=playing
+  play.hidden=playing || !(title || retry || won || expired)
+  watch.hidden=!won || playing
+  hint.hidden=title || playing
+  if (playing) return
+  if (!play.hidden) {
+    label(el('#label'),title?'Start mission':retry?'Retry round':'Play again')
+    label(el('#key'),retry?'R':'Enter')
+    label(el('#symbol'),retry?'↻':'▶')
+  }
+  if (title) return
+  const remaining=Math.ceil((deadline-now)/1000)
+  const during=remaining>0 && Number.isFinite(remaining)
+  label(mission,won?'Mission complete':during ?
+    'Mission  '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0') : expired?'Time up':'1:55 limit')
+  mission.classList.toggle('urgent',remaining<=15 && !won)
+  const prompt=site ? sitePrompt(op) : undefined
+  const round=game.round
+  const rank=best.indexOf(score())+1
+  label(level,site?'02   /   Site Take':'01   /   Dusk Relay · Tutorial')
+  label(progress,won?'Local rank #'+rank:'Run '+round+' / 3'+(prompt?'  ·  '+prompt.state:''))
+  progress.classList.toggle('danger',!!prompt?.hunting && !won)
+  const trainingTasks=['Touch the cyan circle','Cross the gate to the pink square','Reach the gold beacon']
+  const trainingHints=['Move with WASD or arrows. Your route saves automatically',
+    'Your first shadow opens the gate','Let both shadows hold the switches']
+  label(objective,expired?'Mission time expired':won?'Site secured!':prompt?.task ??
+    (retry?'Time up! Try this run again':trainingTasks[round-1]))
+  label(hint,expired?'Start a new mission':won?'Total time for all six runs':prompt?.hint ?? trainingHints[round-1])
+  const left=LIMIT-(site?op.current.tick:training.tick)
+  const plant=site && op.current.planted>0 && !won
+  const urgent=expired || retry || (!won && (left<=HZ*2 || (plant && PLANT-op.current.planted<=HZ)))
+  const hue=urgent?'#ff766a':won?colors.goal:['#53f1ee','#ff829f','#ffd474'][round-1]
+  objective.style.color=hue
+  clock.style.color=urgent?'#ff766a':won?colors.goal:'#fff9ed'
+  label(timer,won?seconds(score())+' s':expired?'0.00':seconds(plant?PLANT-op.current.planted:left))
+  bar.hidden=won
+  bar.style.setProperty('--time',String(expired?0:plant?op.current.planted/PLANT:left/LIMIT))
+  lock.classList.toggle('active',!!prompt?.onSite && !won)
+  lock.classList.toggle('waiting',!site || round!==3)
+}
+
+function frame(now:number) {
+  if (now-lastInput>=IDLE_MS && (stage!=='title' || !times.hidden)) start(true)
+  if (now>=deadline && !expired && !complete()) {
+    expired=true
+    clearInput()
+    sound.play('miss')
+  }
+  pending+=Math.max(0,now-last)*HZ
+  last=now
+  if (!expired && stage!=='title' && !complete()) {
+    while (pending>=1000) {
+      pending-=1000
+      step(now)
+      if (active().phase!=='running') break
     }
-    endReplay()
-  }
-  if (now-lastInput>=IDLE_MS && (game.phase!=='title' || !times.hidden)) {
-    act(()=>{ game = new Game() })
-  }
-  pending += Math.max(0,now-previous)*HZ
-  previous = now
-  while (pending>=1000) {
-    pending -= 1000
-    const before = game.phase
-    if (before==='running' || before==='ready') advance(()=>game.step(movement.sample()))
-    if (before!==game.phase) updateScreen()
-    if (game.phase!=='running') {
-      pending %= 1000
-      break
+  } else pending=0
+
+  let shown=op.current
+  const playing=!!replay && now>=replay.start && now<replay.stop
+  if (replay && now>=replay.start) {
+    const tick=Math.floor((now-replay.start)*HZ/1000)
+    if (tick>=op.current.tick || now>=replay.stop) replay=undefined
+    else {
+      shown=op.replay(tick)
+      for(let i=replay.tick+1;i<=tick;i++) effect(op.replay(i-1),op.replay(i),now)
+      replay.tick=tick
+      reel.style.transform='scaleX('+tick/op.current.tick+')'
     }
   }
-  if (game.phase!=='title') updateTimer()
-  // A winning tick can start playback inside the fixed-step loop.
-  paint(game,now/1000,savedAt,highlight?.replay.frame(0))
+  const showing=playing && !!replay
+  const idle=expired || (!showing && active().phase!=='running')
+  if (!idle || now-lastPaint>=1000/30) {
+    lastPaint=now
+    ui(now,showing)
+    if (stage==='site') drawSite(op,shown,now/1000,intensity*Math.max(0,(shakeEnd-now)/270),showing)
+    else drawTraining(training,now/1000,savedAt)
+  }
   requestAnimationFrame(frame)
 }
-updateScreen()
+showScores(false)
+ui(last,false)
 requestAnimationFrame(frame)

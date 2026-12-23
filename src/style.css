@@ -76,6 +76,7 @@ li.current, li.current::marker { color: #ffd474 }
 #hud.complete #bar { display: none }
 #hud.complete #clock { font-size: 3.8cqw }
 #hud.complete #objective { font-size: 2.2cqw; margin-top: 1.5cqw }
-#site-link { position: absolute; top: 5.8%; left: 5.3%; z-index: 2; font-size: 1.5cqw; font-weight: 700; padding: .72cqw 1.2cqw; color: #ffd474; background: #16132dda; border: 1px solid #ffc27888; border-radius: 1cqw; text-decoration: none }
-#site-link:hover { background: #31213d; border-color: #ffd474 }
-main:has(header[hidden]) #site-link { display: none }
+header b { color: #ffd474 }
+#mission { position: absolute; right: 5.5%; top: 4.8cqw; font-size: 1.55cqw; font-weight: 700; color: #ffd474; font-variant-numeric: tabular-nums }
+#mission.urgent, #progress.danger { color: #ff837b }
+#progress { font-size: 1.6cqw }

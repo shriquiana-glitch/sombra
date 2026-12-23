@@ -1,8 +1,9 @@
 import { at, circuitState, HZ, near, RADIUS, type Game, type Track } from './game'
+import { surface } from './surface'
 import { windows } from './feedback'
 import type { Playback } from './replay'
 import { links, type Point, type Circuit, type Level } from './level'
-import { box, glow, polygon, scenery, spark } from './scenery'
+import { box, glow, polygon, spark } from './scenery'
 
 type Pen = CanvasRenderingContext2D
 export const colors = { A: '#53f1ee', B: '#ff829f', P: '#b5f784', Q: '#c5a4ff', goal: '#ffd474' }
@@ -316,28 +317,12 @@ function replayTrails(c: Pen, game: Game, scene: Playback) {
 }
 
 export function renderer(canvas: HTMLCanvasElement, level: Level) {
-  const c = canvas.getContext('2d')!
-  const background = document.createElement('canvas')
-  function resize() {
-    const ratio = Math.min(2,window.devicePixelRatio)
-    const w = canvas.width = background.width = Math.round(innerWidth*ratio)
-    const h = canvas.height = background.height = Math.round(innerHeight*ratio)
-    const scale = Math.min(w/1152,h/760)
-    const bg = background.getContext('2d')!
-    bg.setTransform(scale,0,0,scale,w/2-576*scale,h/2-380*scale)
-    scenery(bg,level,w/scale,h/scale)
-    c.setTransform(bg.getTransform())
-  }
-  resize()
-  window.addEventListener('resize',resize)
-
+  const {c,begin,background} = surface(canvas)
   let previousPhase: Game['phase'] = 'title'
   let winTime = 0
   return (game: Game, t: number, savedAt = -Infinity, scene?: Playback) => {
-    if (game.level !== level) {
-      level = game.level
-      resize()
-    }
+    level = game.level
+    begin(level)
     const tick = scene?.tick ?? game.tick
     const player = scene?.player ?? game.player
     c.save()
@@ -353,9 +338,6 @@ export function renderer(canvas: HTMLCanvasElement, level: Level) {
       const scale = Math.min(canvas.width/1152,canvas.height/760)
       c.drawImage(background,576-canvas.width/(2*scale),380-canvas.height/(2*scale),
         canvas.width/scale,canvas.height/scale)
-    } else {
-      c.resetTransform()
-      c.drawImage(background,0,0)
     }
     c.restore()
     const title = game.phase === 'title'

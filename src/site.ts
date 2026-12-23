@@ -1,23 +1,34 @@
-import { at, HZ, LIMIT, moveRunner, near, type Track } from './game'
+import { at, HZ, LIMIT, moveRunner, near, overlaps, type Track } from './game'
 import type { Point } from './level'
 
 export const site = {
   bounds: { x:80, y:222, w:992, h:352 },
   spawn: { x:148, y:408 },
   bait: { x:148, y:282 },
+  pulse: { x:460, y:510 },
   pad: { x:601, y:510 },
   plant: { x:970, y:408 },
-  walls: [{x:706,y:222,w:40,h:132},{x:706,y:462,w:40,h:112}],
+  walls: [
+    {x:706,y:222,w:40,h:132},{x:706,y:462,w:40,h:112},
+    {x:829,y:222,w:36,h:132},{x:829,y:462,w:36,h:112}
+  ],
   door: {x:706,y:354,w:40,h:108},
+  inner: {x:829,y:354,w:36,h:108},
   post: {x:625,y:408}
 }
 
 export const SIGHT = 380
 export const HALF_ANGLE = .87
 export const PLANT = 2 * HZ
+export const CHARGE = HZ
+export const WINDOW = 84
 export const recoveryTicks = (tagged: number) => tagged & 2 ? 72 : 48
 const CATCH = 29
-const closed = [...site.walls,site.door]
+const layouts = [
+  [...site.walls, site.door, site.inner], [...site.walls, site.inner],
+  [...site.walls, site.door], site.walls
+]
+const solids = (outer: boolean, inner: boolean) => layouts[Number(outer)+2*Number(inner)]
 const distance = (p: Point, q: Point) => Math.hypot(p.x-q.x,p.y-q.y)
 type Guard = {
   pos: Point
@@ -32,6 +43,9 @@ export type SiteFrame = {
   guard: Guard
   tagged: number
   diverted: boolean
+  charge: number
+  remaining: number
+  breached: boolean
   open: boolean
   planted: number
 }
@@ -40,15 +54,15 @@ function initial(round: number): SiteFrame {
   return {
     tick:0, actors:Array.from({length:round},()=>site.spawn),
     guard:{ pos:site.post, facing:Math.PI, patrol:1, target:null, recovery:0 },
-    tagged:0, diverted:false, open:false, planted:0
+    tagged:0, diverted:false, charge:0, remaining:0, breached:false, open:false, planted:0
   }
 }
 
 // Slab clipping against every solid. The painted cone and detection share this ray.
-export function sightRange(from: Point, angle: number, open: boolean) {
+export function sightRange(from: Point, angle: number, outer: boolean, inner=outer) {
   let limit = SIGHT
   const dir = {x:Math.cos(angle),y:Math.sin(angle)}
-  for (const wall of open ? site.walls : closed) {
+  for (const wall of solids(outer,inner)) {
     let enter = 0, exit = limit
     for (const axis of ['x','y'] as const) {
       const extent = axis==='x' ? wall.w : wall.h
@@ -66,16 +80,16 @@ export function sightRange(from: Point, angle: number, open: boolean) {
   return limit
 }
 
-export function sees(guard: Guard, p: Point, open: boolean) {
+export function sees(guard: Guard, p: Point, outer: boolean, inner=outer) {
   if (guard.recovery) return false
   const angle = Math.atan2(p.y-guard.pos.y,p.x-guard.pos.x)
   return Math.cos(angle-guard.facing)>=Math.cos(HALF_ANGLE) &&
-    distance(p,guard.pos)<=sightRange(guard.pos,angle,open)
+    distance(p,guard.pos)<=sightRange(guard.pos,angle,outer,inner)
 }
 
-function pursue(g: Guard, actors: Point[], tagged: number, open: boolean, alarm: boolean): Guard {
+function pursue(g: Guard, actors: Point[], tagged: number, outer: boolean, open: boolean, alarm: boolean): Guard {
   if (g.recovery) return {...g,recovery:g.recovery-1,target:null}
-  const visible = (i: number) => !(tagged & (1<<i)) && sees(g,actors[i],open)
+  const visible = (i: number) => !(tagged & (1<<i)) && sees(g,actors[i],outer,open)
   // Maintain visual lock. Equal-distance newcomers lose to the earlier recording.
   let target = g.target
   if (target===null || !visible(target)) {
@@ -104,7 +118,7 @@ function pursue(g: Guard, actors: Point[], tagged: number, open: boolean, alarm:
   }
   const delta = {x:aim.x-g.pos.x,y:aim.y-g.pos.y}
   const speed = target!==null ? 3.8 : returning ? 3 : 1.1
-  const pos = moveRunner(site.bounds,open?site.walls:closed,g.pos,delta,Math.min(speed,distance(g.pos,aim)))
+  const pos = moveRunner(site.bounds,solids(outer,open),g.pos,delta,Math.min(speed,distance(g.pos,aim)))
   const facing = target===null && !returning ? Math.PI : Math.atan2(delta.y,delta.x)
   return {pos,facing,patrol,target,recovery:0}
 }
@@ -140,10 +154,11 @@ export class SiteGame {
     const f = this.current
     const tick = f.tick+1
     const live = this.tracks.length
-    const player = moveRunner(site.bounds,f.open?site.walls:closed,f.actors[live],direction)
+    const outer = f.remaining>0 || f.breached
+    const player = moveRunner(site.bounds,solids(outer,f.open),f.actors[live],direction)
     const actors = [...this.tracks.map(track=>at(track,tick)),player]
     let tagged = f.tagged
-    let guard = pursue(f.guard,actors,tagged,f.open,f.planted>0)
+    let guard = pursue(f.guard,actors,tagged,outer,f.open,f.planted>0)
     const caught = !f.guard.recovery && near(player,guard.pos,CATCH)
     if (!f.guard.recovery) {
       for (let i=0;i<live;i++) {
@@ -156,9 +171,15 @@ export class SiteGame {
     // A new runner can steal aggro. Validate the diversion again in every round.
     const diverted = f.diverted || (guard.target===0 && guard.pos.x<=395 &&
       near(actors[0],site.bait,40) && !(tagged&1))
-    const open = f.open || (diverted && live>=1 && !(tagged&2) && near(actors[1],site.pad,35))
+    const operator = diverted && live>=1 && !(tagged&2)
+    const charging = operator && near(actors[1],site.pulse,36)
+    const charge = charging ? Math.min(CHARGE,f.charge+1) : 0
+    const remaining = charge===CHARGE ? WINDOW : Math.max(0,f.remaining-1)
+    // Once the planter enters, latch the shutter so nobody is crushed or trapped.
+    const breached = f.breached || (live===2 && outer && overlaps(player,site.door))
+    const open = f.open || (operator && (remaining>0 || breached) && near(actors[1],site.pad,35))
     const planted = live===2 && open && space && near(player,site.plant,52) ? f.planted+1 : 0
-    this.frames.push({tick,actors,guard,tagged,diverted,open,planted})
+    this.frames.push({tick,actors,guard,tagged,diverted,charge,remaining,breached,open,planted})
     if (caught) this.phase='caught'
     else if (planted===PLANT) this.phase='won'
     else if ((live===0 && diverted) || (live===1 && open)) {

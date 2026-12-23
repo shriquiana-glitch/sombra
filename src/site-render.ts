@@ -1,8 +1,9 @@
 import { HZ, near, type Track } from './game'
 import type { Point } from './level'
-import { box, glow, polygon, scenery, spark } from './scenery'
+import { box, glow, polygon, spark } from './scenery'
+import { surface } from './surface'
 import { colors, runner } from './render'
-import { HALF_ANGLE, PLANT, recoveryTicks, sightRange, site, type SiteFrame, type SiteGame } from './site'
+import { CHARGE, HALF_ANGLE, PLANT, WINDOW, recoveryTicks, sightRange, site, type SiteFrame, type SiteGame } from './site'
 
 type Pen = CanvasRenderingContext2D
 const red = '#ff514b', gold = colors.goal, ink = '#100f24'
@@ -37,9 +38,9 @@ function cone(c:Pen,frame:SiteFrame,t:number) {
   c.clip()
   c.beginPath()
   c.moveTo(x,y)
-  for(let i=0;i<=128;i++) {
-    const angle=g.facing+HALF_ANGLE*(i/64-1)
-    const d=sightRange(g.pos,angle,frame.open)
+  for(let i=0;i<=48;i++) {
+    const angle=g.facing+HALF_ANGLE*(i/24-1)
+    const d=sightRange(g.pos,angle,frame.remaining>0 || frame.breached,frame.open)
     c.lineTo(x+d*Math.cos(angle),y+d*Math.sin(angle))
   }
   c.closePath()
@@ -87,14 +88,47 @@ function defender(c:Pen,frame:SiteFrame,t:number) {
   else if (target!==null) text(c,{x,y:y-48},target===frame.actors.length-1?'!':'DECOY',hue,17)
 }
 
+function gate(c:Pen, door:typeof site.door, color:string, open:boolean, icon:string) {
+  const mid=door.x+door.w/2
+  box(c,open ? color+'24' : ink,door.x,door.y,door.w,door.h)
+  for(const y of [door.y,door.y+door.h]) box(c,color,door.x-4,y-6,door.w+8,12,3)
+  if (!open) {
+    for(let y=door.y+4;y<door.y+door.h-12;y+=16) {
+      polygon(c,color+'88',door.x,y,door.x+door.w,y+6,door.x+door.w,y+14,door.x,y+8)
+    }
+  }
+  text(c,{x:mid,y:408},open?'»':icon,color,22)
+}
+
 function floor(c:Pen,f:SiteFrame,t:number) {
-  const {bait,pad,plant,door}=site
+  const {bait,pad,plant,door,inner}=site
   const pulse=3*Math.sin(5*t)
-  const hue=f.open?colors.B:'#d98bae'
-  box(c,ink,pad.x+20,pad.y-4,106,8)
-  box(c,hue,pad.x+20,pad.y-2,106,4)
-  box(c,ink,door.x+16,door.y+door.h,8,56)
-  box(c,hue,door.x+18,door.y+door.h,4,54)
+  const active=f.remaining>0 || f.breached
+  for (const [start,end,y,color,on] of [
+    [site.pulse,door,458,colors.P,active],[pad,inner,558,colors.B,f.open]
+  ] as const) {
+    c.beginPath()
+    c.moveTo(start.x,start.y)
+    c.lineTo(start.x,y)
+    c.lineTo(end.x+end.w/2,y)
+    c.lineTo(end.x+end.w/2,462)
+    c.lineWidth=7
+    c.strokeStyle=ink
+    c.stroke()
+    c.setLineDash(on?[]:[7,6])
+    c.lineWidth=3
+    c.strokeStyle=color
+    c.stroke()
+    c.setLineDash([])
+  }
+  const p=site.pulse
+  polygon(c,colors.P,p.x,p.y-38,p.x+41,p.y+30,p.x-41,p.y+30)
+  polygon(c,ink,p.x,p.y-30,p.x+33,p.y+26,p.x-33,p.y+26)
+  text(c,p,active?'✓':'P',colors.P,18)
+  if (f.charge && !active) {
+    circle(c,p,42,ink,9)
+    circle(c,p,42,colors.P,7,f.charge/CHARGE)
+  }
   box(c,ink,pad.x-34,pad.y-34,68,68,10)
   box(c,colors.B,pad.x-31,pad.y-31,62,62,8)
   if (!f.open) box(c,ink,pad.x-26,pad.y-26,52,52,6)
@@ -103,14 +137,14 @@ function floor(c:Pen,f:SiteFrame,t:number) {
   circle(c,bait,33,colors.A,4)
   circle(c,bait,21+pulse,colors.A+'77',2)
   text(c,bait,f.diverted?'✓':'BAIT',colors.A,15)
-  box(c,f.open?colors.B+'25':ink,door.x,door.y,door.w,door.h)
-  for(const y of [door.y,door.y+door.h]) box(c,hue,door.x-4,y-6,door.w+8,12,3)
-  if (!f.open) {
-    for(let y=door.y+4;y<door.y+door.h-12;y+=16) {
-      polygon(c,hue+'88',door.x,y,door.x+40,y+6,door.x+40,y+14,door.x,y+8)
-    }
-    text(c,{x:726,y:408},'×',colors.B,22)
-  } else text(c,{x:726,y:408},'»',colors.B,22)
+  gate(c,door,colors.P,active,'P')
+  gate(c,inner,colors.B,f.open,'■')
+  if (f.remaining && !f.breached) {
+    const badge={x:726,y:319}
+    text(c,badge,'P',colors.P)
+    circle(c,badge,22,ink,8)
+    circle(c,badge,22,f.remaining<24?red:colors.P,5,f.remaining/WINDOW)
+  }
   glow(c,plant.x,plant.y,115,gold+'44')
   circle(c,plant,53,ink,11)
   c.setLineDash([12,6])
@@ -140,29 +174,17 @@ function trace(c:Pen,track:Track,color:string,t:number) {
 }
 
 export function siteRenderer(canvas:HTMLCanvasElement) {
-  const c=canvas.getContext('2d')!
-  const bg=document.createElement('canvas')
+  const {c,begin}=surface(canvas)
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-  function resize() {
-    const dpr=Math.min(2,devicePixelRatio)
-    const w=canvas.width=bg.width=Math.round(innerWidth*dpr)
-    const h=canvas.height=bg.height=Math.round(innerHeight*dpr)
-    const scale=Math.min(w/1152,h/760)
-    const base=bg.getContext('2d')!
-    base.setTransform(scale,0,0,scale,w/2-scale*576,h/2-scale*380)
-    scenery(base,site,w/scale,h/scale)
-    c.setTransform(base.getTransform())
-  }
-  resize()
-  window.addEventListener('resize',resize)
   return (game:SiteGame,f:SiteFrame,t:number,shake:number,replaying:boolean)=>{
     const live=game.round-1
     const player=f.actors[live]
-    c.save()
     const danger=f.guard.target===live
-    if (!reduce.matches && shake>0) c.translate(Math.sin(t*151)*shake,Math.cos(t*109)*shake*.7)
-    const scale=c.getTransform().a
-    c.drawImage(bg,576-bg.width/(2*scale),380-bg.height/(2*scale),bg.width/scale,bg.height/scale)
+    const dx = reduce.matches ? 0 : Math.sin(t*151)*shake
+    const dy = reduce.matches ? 0 : Math.cos(t*109)*shake*.7
+    begin(site,dx,dy)
+    c.save()
+    c.translate(dx,dy)
     floor(c,f,t)
     if (game.phase==='ready') game.tracks.forEach((track,i)=>trace(c,track,palette[i],t))
     cone(c,f,t)
@@ -174,8 +196,11 @@ export function siteRenderer(canvas:HTMLCanvasElement) {
       c.fillRect(80,222,992,352)
     }
     if (!replaying && (game.phase==='ready'||game.phase==='running')) {
-      const target=live===0 ? (danger?site.bait:{x:302,y:408}) : live===1 ? site.pad : site.plant
-      circle(c,target,(live===2?72:44)+Math.sin(t*5)*4,palette[live],2)
+      const target=live===0 ? (danger?site.bait:{x:302,y:408}) :
+        live===1 ? (f.remaining ? site.pad : site.pulse) :
+        f.breached ? site.plant : {x:726,y:408}
+      circle(c,target,(target===site.plant?72:44)+Math.sin(t*5)*4,
+        target===site.pulse?colors.P:palette[live],2)
       if (live===0 && !danger) text(c,target,'!',gold,20)
     }
     f.actors.forEach((p,i)=>{

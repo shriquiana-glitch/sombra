@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { at, LIMIT, near, type Track } from '../src/game'
-import { PLANT, SiteGame, site, sees } from '../src/site'
+import { CHARGE, PLANT, SiteGame, site, sees } from '../src/site'
 
 const right = { x:1, y:0 }, left = { x:-1,y:0 }, up = {x:0,y:-1}, down = {x:0,y:1}, wait = {x:0,y:0}
 function run(game:SiteGame, move:typeof right, ticks:number, hold=false) {
@@ -20,7 +20,10 @@ function bait() {
 function entry() {
   const game=bait()
   run(game,down,34)
-  run(game,right,151)
+  run(game,right,104)
+  run(game,wait,CHARGE)
+  expect(game.current.remaining).toBeGreaterThan(0)
+  run(game,right,47)
   expect(game.round).toBe(3)
   return game
 }
@@ -30,10 +33,35 @@ function reachSite(game:SiteGame) {
   run(game,up,24)
   run(game,right,116)
   expect(game.current.open).toBe(true)
+  expect(game.current.breached).toBe(true)
   expect(near(game.current.actors[2],site.plant,52)).toBe(true)
 }
 
 describe('Site Take',()=>{
+  it('needs an uninterrupted pulse before the second runner can save KEY',()=>{
+    const game=bait()
+    run(game,down,34)
+    run(game,right,104)
+    run(game,wait,10)
+    expect(game.current.charge).toBeGreaterThan(0)
+    run(game,right,47)
+    expect(game.current.charge).toBe(0)
+    expect(game.current.open).toBe(false)
+    expect(game.round).toBe(2)
+  })
+  it('blocks a late planter even if the inner door has been unlocked',()=>{
+    const game=entry()
+    run(game,down,24)
+    run(game,wait,128)
+    run(game,right,158)
+    run(game,up,24)
+    run(game,right,70)
+    expect(game.current.open).toBe(true)
+    expect(game.current.remaining).toBe(0)
+    expect(game.current.breached).toBe(false)
+    expect(game.current.actors[2].x).toBeLessThan(site.door.x)
+    expect(sees({...game.current.guard,pos:site.post,facing:0,recovery:0},site.plant,true,false)).toBe(false)
+  })
   it('patrols, acquires a visible runner and catches them if they freeze',()=>{
     const game=new SiteGame()
     run(game,right,8)
