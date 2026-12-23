@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e24">
+  <title>Sombra • Dusk Relay</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ffd475' d='M16 0 28 16 16 32 4 16Z'/%3E%3C/svg%3E">
+</head>
+<body>
+  <canvas aria-label="Dusk Relay. Cross two gates and reach the gold beacon while your shadows hold both switches."></canvas>
+  <main>
+    <button id="scores" aria-label="Local leaderboard" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-5 1h10"/>
+      </svg>
+      <span id="best">Local times</span>
+    </button>
+    <section id="times" hidden><h2>Local top 5</h2><ol></ol></section>
+    <header>
+      <h1 aria-label="Sombra">
+        <svg viewBox="-16 0 528 84" fill="currentColor" aria-hidden="true">
+          <g transform="translate(20 4) skewX(-12)" fill-rule="evenodd">
+            <path fill="#ffcf70" d="M-4 16h-12l8-14H9zM-6 25h-21l8-6h18z"/>
+            <path d="M17 0H80L75 18H25v10h39l10 10v25L61 76H0l4-18h48V46H14L3 35V14Z"/>
+            <path d="M97 0h46l13 13v50l-13 13H97L84 63V13ZM106 18v40h28V18Z"/>
+            <path d="M167 76V0h24l20 33 20-33h24v76h-21V32l-23 36-23-36v44Z"/>
+            <path d="M266 0h58l12 12v18l-9 8 9 8v18l-12 12h-58Zm22 17v13h26V17Zm0 29v13h26V46Z"/>
+            <path d="M347 0h57l12 12v26l-13 12 16 26h-25l-14-24h-11v24h-22Zm22 18v16h25V18Z"/>
+            <path d="M420 76l27-76h31l23 76h-23l-4-13h-27l-5 13Zm32-30h18l-8-29Z"/>
+          </g>
+        </svg>
+      </h1>
+      <p>Your past runs become your teammates.</p>
+    </header>
+    <section id="hud" hidden>
+      <div id="progress"></div>
+      <div id="clock"><strong></strong><div id="bar"></div></div>
+      <div id="objective"></div>
+    </section>
+    <div id="action" aria-live="polite">
+      <button id="play"><span id="symbol">▶</span><span id="label">Start run</span><kbd id="key">Enter</kbd></button>
+      <p id="hint" hidden></p>
+    </div>
+    <footer>
+      <span><kbd>WASD</kbd> / <kbd>← ↑ ↓ →</kbd> Move</span>
+      <span><kbd>Space</kbd> Lock in</span>
+      <span><kbd>R</kbd> Retry round</span>
+      <span><kbd>Shift</kbd> + <kbd>R</kbd> Restart all</span>
+    </footer>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

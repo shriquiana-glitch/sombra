@@ -1,0 +1,54 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0; background: #100e24; color: #fff8ee; font-family: "Segoe UI", Arial, sans-serif;
+  height: 100dvh; display: grid; place-items: center; overflow: hidden; user-select: none;
+}
+canvas { position: fixed; inset: 0; width: 100%; height: 100% }
+main {
+  position: relative; container-type: inline-size; width: min(100vw, 151.5789dvh);
+  aspect-ratio: 1152/760; text-align: center;
+}
+button { font: inherit; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center }
+button:focus-visible { outline: .25cqw solid white; outline-offset: .4cqw }
+header, #hud, #action, footer { position: absolute; width: 100% }
+header { top: 4.9%; text-shadow: 0 .25cqw .7cqw #150e2d }
+h1, h2, p, ol { margin: 0 }
+h1 svg { width: 40cqw; display: block; margin: auto; filter: drop-shadow(0 .45cqw #6d467a) drop-shadow(0 .3cqw #261d4b) }
+p { font-weight: 500; font-size: 1.9cqw; margin-top: 1.35cqw; letter-spacing: .02em }
+#scores, #times {
+  position: absolute; right: 5.3%; top: 5.8%; background: #16132dda;
+  border: 1px solid #aba2ff55; border-radius: 1cqw; z-index: 2;
+}
+#scores { padding: .8cqw 1.3cqw; font-size: 1.35cqw; font-weight: 600; gap: .75cqw }
+#scores:hover, #scores[aria-expanded=true] { border-color: #ffcf70 }
+#scores svg { color: #ffcf70; width: 1.65cqw }
+#times { top: 12.5%; padding: 1.4cqw; width: 19cqw; background: #18152ffa; box-shadow: 0 1cqw 4cqw #10092499 }
+h2 { font-size: 1.45cqw; text-transform: uppercase; letter-spacing: .08em; color: #ffcf70 }
+ol { padding: .75cqw 1cqw 0 2.7cqw; font: bold 1.65cqw/1.7 Consolas, monospace; text-align: right }
+li::marker { color: #a89bcd }
+#action { top: 79.8%; height: 10%; display: flex; align-items: center; justify-content: center; gap: 2cqw }
+#play {
+  gap: 1.4cqw; font-size: 2.05cqw; font-weight: 900; color: #231830; background: #ffd474;
+  border: .2cqw solid #ffe6a0; border-radius: 1.1cqw; height: 5.2cqw; padding: 0 2.4cqw;
+  box-shadow: 0 .44cqw #bb7040, 0 .7cqw #120c23, 0 0 3cqw #ffbc4c33;
+}
+#play:hover { background: #ffe19a; transform: translateY(-.12cqw) }
+#play:active { transform: translateY(.2cqw) }
+#symbol { font-size: 1.7cqw; font-family: "Segoe UI Symbol", sans-serif }
+#hint { margin: 0; font-size: 1.8cqw; font-weight: 600 }
+footer { top: 92.5%; display: flex; justify-content: center; gap: 3cqw; color: #d5cfea; font-size: 1.4cqw }
+footer span { display: flex; align-items: center; gap: .62cqw }
+kbd {
+  font: bold 1.22cqw/1.8 "Segoe UI", sans-serif; padding: 0 .65cqw; min-width: 2.5cqw;
+  border: .11cqw solid #655d88; border-radius: .48cqw; background: #2b2747;
+  box-shadow: 0 .18cqw #494162; color: #fff9f0; letter-spacing: .04em;
+}
+#play kbd { background: #ffedaa77; color: #492c21; border-color: #86532799; box-shadow: 0 .15cqw #92582477 }
+#hud { top: 5.2%; text-shadow: 0 .25cqw .45cqw #130e2e }
+#progress { position: absolute; top: .5cqw; left: 6%; display: flex; gap: .8cqw; align-items: center; font-size: 1.8cqw; font-weight: 700 }
+#progress i { width: 1.35cqw; height: 1.35cqw; border: .18cqw solid #eee6ff85; transform: rotate(45deg); margin-left: .2cqw }
+#clock { font: bold 4cqw/1 Consolas, monospace; letter-spacing: -.04em }
+#bar { width: 29cqw; height: .75cqw; background: #16112c; border-radius: 1cqw; margin: .9cqw auto; overflow: hidden }
+#bar::after { content: ""; display: block; background: currentColor; height: 100%; transform: scaleX(var(--time)); transform-origin: left }
+#objective { font-weight: 700; font-size: 2.15cqw; margin-top: 1.4cqw }
