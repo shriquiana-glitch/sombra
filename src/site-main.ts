@@ -35,8 +35,7 @@ export function sitePrompt(game: SiteGame) {
   const onSite = runner===2 && near(f.actors[runner],site.plant,52)
   const caught = game.phase==='caught'
   const failed = caught || game.phase==='timeout'
-  const state = hunting ? 'Spotted!' : f.guard.recovery ? 'Recovering' :
-    f.guard.target===null ? 'Patrol' : 'Chasing shadow '+(f.guard.target+1)
+  const state = hunting ? 'On you!' : f.guard.target===null ? 'Patrol' : 'Decoy locked'
 
   let task = 'Draw the patrol away'
   let hint = 'Enter the orange cone, then run up and left to BAIT'
@@ -45,7 +44,7 @@ export function sitePrompt(game: SiteGame) {
     hint='Stay inside the cyan ring until your shadow saves'
   } else if (runner===1) {
     task='Charge the green switch'
-    hint='Take the lower route. Stop on P for one second'
+    hint='Your shadow is the bait'
     if (f.remaining) {
       task='Gate open! Go right to KEY'
       hint='Reach the pink square before the green ring runs out'
@@ -59,16 +58,21 @@ export function sitePrompt(game: SiteGame) {
     task=f.breached?'Plant the beacon':'Cross the green gate'
     hint='Go below the patrol, then turn up toward the gate'
     if (f.remaining && !f.breached) hint='Cross P now! Your shadow will unlock the pink gate'
-    if (f.breached) hint='Run to SITE and hold Space for two seconds'
+    if (f.breached) hint='Reach SITE · Hold Space for 2 s'
     if (onSite) {
-      task=f.planted?'Planting · Keep holding Space':'Hold Space to plant'
-      hint='Stay in the gold ring until the countdown ends'
+      task=f.cancelled?'Plant cancelled':f.planted?'Planting':'Plant the beacon'
+      hint=f.cancelled?'Hold Space again for 2 s':'Releasing Space cancels the plant'
+    } else if (f.cancelled) {
+      hint='Plant cancelled · Return to SITE'
     } else if (f.open && !f.remaining && !f.breached) {
       task='You missed the gate'
       hint='R to retry sooner or Z to hold P longer'
     }
   }
-  if (runner && !f.diverted && hunting) hint='Let the cyan shadow get spotted first'
+  if (runner && hunting) {
+    task='You were seen first!'
+    hint='Retry with R · Let your shadow lead'
+  }
   if (failed) {
     task=caught?'Caught by the patrol':'Time expired'
     if (!f.diverted && runner) hint='Let the cyan shadow enter the cone first'
@@ -76,4 +80,17 @@ export function sitePrompt(game: SiteGame) {
     else if (runner===1) hint='Charge P, then move right to KEY'
   }
   return {task,hint,state,failed,hunting,onSite}
+}
+
+// Precompute a short example with the actual patrol and recording rules.
+// The white runner takes the lower route while the cyan recording draws the lock.
+export function baitDemo() {
+  const demo=new SiteGame()
+  for(let tick=0;tick<146 && demo.round===1;tick++) {
+    demo.step(tick<46 ? {x:1,y:0} : tick<88 ? {x:0,y:-1} : {x:-1,y:0})
+  }
+  for(let tick=0;tick<3*HZ;tick++) {
+    demo.step(tick<34 ? {x:0,y:1} : tick<138 ? {x:1,y:0} : {x:0,y:0})
+  }
+  return demo
 }

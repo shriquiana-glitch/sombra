@@ -3,7 +3,7 @@ import type { Point } from './level'
 import { box, glow, polygon, spark } from './scenery'
 import { surface } from './surface'
 import { colors, runner } from './render'
-import { CHARGE, HALF_ANGLE, PLANT, WINDOW, recoveryTicks, sightRange, site, type SiteFrame, type SiteGame } from './site'
+import { CHARGE, HALF_ANGLE, PLANT, WINDOW, sightRange, site, type SiteFrame, type SiteGame } from './site'
 
 type Pen = CanvasRenderingContext2D
 const red = '#ff514b', gold = colors.goal, ink = '#100f24'
@@ -29,9 +29,9 @@ function text(c:Pen,p:Point,label:string,color:string,size=16) {
 
 function cone(c:Pen,frame:SiteFrame,t:number) {
   const g=frame.guard
-  if (g.recovery) return
+  if (g.target!==null) return
   const {x,y}=g.pos
-  const hue=g.target===null ? '#ff9652' : red
+  const hue='#ff9652'
   c.save()
   c.beginPath()
   c.rect(site.bounds.x,site.bounds.y,site.bounds.w,site.bounds.h)
@@ -44,7 +44,7 @@ function cone(c:Pen,frame:SiteFrame,t:number) {
     c.lineTo(x+d*Math.cos(angle),y+d*Math.sin(angle))
   }
   c.closePath()
-  c.fillStyle=hue+(g.target===null?'42':'65')
+  c.fillStyle=hue+'42'
   c.fill()
   c.lineWidth=2
   c.strokeStyle=hue
@@ -55,20 +55,39 @@ function cone(c:Pen,frame:SiteFrame,t:number) {
 }
 
 function defender(c:Pen,frame:SiteFrame,t:number) {
-  const {pos,facing,target,recovery}=frame.guard
+  const {pos,facing,target}=frame.guard
   const {x,y}=pos
-  const hue=recovery?'#92a0c1':target===null?'#ff9852':red
+  const hue=target===null?'#ff9852':red
   if (target!==null) {
     const prey=frame.actors[target]
-    c.setLineDash([5,6])
-    c.strokeStyle=red
-    c.lineWidth=2.5
+    const center={x:prey.x,y:prey.y-24}
+    const color=target===frame.actors.length-1 ? red : palette[target]
+    c.save()
     c.beginPath()
     c.moveTo(x,y)
-    c.lineTo(prey.x,prey.y-18)
+    c.lineTo(center.x,center.y)
+    c.lineWidth=7
+    c.strokeStyle=ink
     c.stroke()
-    c.setLineDash([])
-    circle(c,prey,30+Math.sin(t*13)*3,red,3)
+    c.lineWidth=4
+    c.strokeStyle=color
+    c.stroke()
+    c.setLineDash([10,21])
+    c.lineDashOffset=-t*58
+    c.lineWidth=2
+    c.strokeStyle='#fff8ec'
+    c.stroke()
+    c.restore()
+    circle(c,center,35,ink,6)
+    circle(c,center,35,color,3)
+    const badge={x:prey.x,y:Math.max(206,prey.y-96)}
+    box(c,ink,badge.x-19,badge.y-19,38,38,19)
+    circle(c,badge,18+Math.sin(t*8)*2,color,3)
+    c.fillStyle='#fff9ec'
+    c.textAlign='center'
+    c.textBaseline='middle'
+    c.font='900 28px Arial'
+    c.fillText('!',badge.x,badge.y+1)
   }
   c.save()
   c.translate(x,y)
@@ -84,8 +103,7 @@ function defender(c:Pen,frame:SiteFrame,t:number) {
   box(c,hue,-4,-10,18,20,8)
   box(c,'#fffbdc',6,-6,5,12,2)
   c.restore()
-  if (recovery) circle(c,pos,35,'#e7deff',3,recovery/recoveryTicks(frame.tagged))
-  else if (target!==null) text(c,{x,y:y-48},target===frame.actors.length-1?'!':'DECOY',hue,17)
+  if (frame.tagged) circle(c,pos,31,colors.A,2)
 }
 
 function gate(c:Pen, door:typeof site.door, color:string, open:boolean, icon:string) {
@@ -206,13 +224,6 @@ export function siteRenderer(canvas:HTMLCanvasElement) {
     f.actors.forEach((p,i)=>{
       const color=i===live?'#fff9ed':palette[i]
       const past=game.replay(f.tick-1).actors[i]
-      if (f.tagged & (1<<i)) {
-        c.save()
-        c.globalAlpha=.24
-        runner(c,p,color,t,false,1,false)
-        c.restore()
-        return
-      }
       for (let k=2;k<=Math.min(20,f.tick);k+=2) {
         const trail=game.replay(f.tick-k).actors[i]
         box(c,color+'66',trail.x-2,trail.y-2,8-k*.25,8-k*.25,4)
@@ -223,9 +234,14 @@ export function siteRenderer(canvas:HTMLCanvasElement) {
     if (live===2 && near(player,site.plant,52)) {
       const done=f.planted===PLANT
       const hue=done?colors.A:f.planted>PLANT/2?red:gold
-      circle(c,site.plant,60,hue,8,f.planted/PLANT)
-      text(c,{x:site.plant.x,y:284},done?'PLANTED':f.planted ?
-        ((PLANT-f.planted)/HZ).toFixed(2)+' s':'HOLD SPACE',hue,22)
+      circle(c,site.plant,64,ink,15)
+      circle(c,site.plant,64,f.cancelled?red:'#70618c',9)
+      circle(c,site.plant,64,hue,11,f.planted/PLANT)
+      text(c,{x:959,y:266},done?'PLANTED':'HOLD SPACE',done?colors.A:gold,27)
+      if (!done) {
+        text(c,{x:964,y:308},f.cancelled?'CANCELLED':'Release cancels',f.cancelled?red:'#fff9ed',17)
+        text(c,{x:site.plant.x,y:496},((PLANT-f.planted)/HZ).toFixed(2)+' s',hue,22)
+      }
       if(done) for(let i=0;i<32;i++) {
         const r=45+((t*96+i*53)%110)
         spark(c,player.x+Math.cos(i*8)*r,player.y+Math.sin(i*8)*r,6,i%2?gold:colors.A)

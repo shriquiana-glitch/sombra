@@ -7,7 +7,7 @@ import { Sound } from './sound'
 import { signals, cues } from './feedback'
 import { SiteGame, PLANT, type SiteFrame } from './site'
 import { siteRenderer } from './site-render'
-import { siteEffect, sitePrompt } from './site-main'
+import { baitDemo, siteEffect, sitePrompt } from './site-main'
 
 const el = (selector: string) => document.querySelector<HTMLElement>(selector)!
 const canvas = document.querySelector('canvas')!
@@ -15,6 +15,8 @@ const movement = new Movement()
 const sound = new Sound()
 const training = new Game()
 const op = new SiteGame()
+const demo = baitDemo()
+let demoStart: number | undefined
 const drawTraining = renderer(canvas,training.level)
 const drawSite = siteRenderer(canvas)
 const scores = el('#scores'), times = el('#times'), soundButton = el('#sound')
@@ -64,6 +66,7 @@ function clearInput() {
 
 function start(title=false) {
   clearInput()
+  demoStart=undefined
   op.restart()
   training.restart()
   stage=title?'title':'training'
@@ -80,6 +83,7 @@ function start(title=false) {
 
 function reset(kind:'retry'|'redo'|'restart') {
   clearInput()
+  demoStart=undefined
   shakeEnd=0
   savedAt=-Infinity
   const game=active()
@@ -112,6 +116,7 @@ function step(now:number) {
     if (training.round>before.round) savedAt=now/1000
     if (training.phase==='won') {
       stage='site'
+      demoStart=now
       clearInput()
     }
   } else {
@@ -170,6 +175,9 @@ window.addEventListener('keydown',e=>{
   if (e.key==='Enter' && [scores,soundButton,watch].some(button=>document.activeElement===button)) return
   sound.unlock()
   if (e.code==='KeyM') toggleSound()
+  else if (demoStart!==undefined && ['Escape','Space','Enter'].includes(e.code)) {
+    demoStart=undefined
+  }
   else if (replay) {
     if (['Escape','Space','Enter'].includes(e.code)) replay=undefined
   } else if (e.key==='Enter' || (stage==='title' && e.code==='Space')) primary()
@@ -180,6 +188,7 @@ window.addEventListener('keydown',e=>{
   else if (e.code==='KeyZ' && active().tracks.length) reset('redo')
   else if (e.code==='Space' && stage==='site') planting=true
   else if (movement.press(e.code)) {
+    demoStart=undefined
     if (stage==='title') {
       start()
       movement.press(e.code)
@@ -221,6 +230,19 @@ function ui(now:number,playing:boolean) {
   label(mission,won?'Mission complete':during ?
     'Mission  '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0') : expired?'Time up':'1:55 limit')
   mission.classList.toggle('urgent',remaining<=15 && !won)
+  if (demoStart!==undefined && !expired) {
+    label(level,'02   /   Site Take')
+    label(progress,'Bait demo')
+    progress.classList.remove('danger')
+    label(objective,'The guard locks on to the first runner')
+    label(hint,'Your shadow is the bait')
+    label(timer,'DEMO')
+    bar.hidden=false
+    bar.style.setProperty('--time',String((now-demoStart)*HZ/(1000*demo.current.tick)))
+    objective.style.color=colors.A
+    clock.style.color=colors.A
+    return
+  }
   const prompt=site ? sitePrompt(op) : undefined
   const round=game.round
   const rank=best.indexOf(score())+1
@@ -250,12 +272,13 @@ function frame(now:number) {
   if (now-lastInput>=IDLE_MS && (stage!=='title' || !times.hidden)) start(true)
   if (now>=deadline && !expired && !complete()) {
     expired=true
+    demoStart=undefined
     clearInput()
     sound.play('miss')
   }
   pending+=Math.max(0,now-last)*HZ
   last=now
-  if (!expired && stage!=='title' && !complete()) {
+  if (!expired && stage!=='title' && !complete() && demoStart===undefined) {
     while (pending>=1000) {
       pending-=1000
       step(now)
@@ -263,6 +286,16 @@ function frame(now:number) {
     }
   } else pending=0
 
+  if (demoStart!==undefined) {
+    const tick=Math.floor((now-demoStart)*HZ/1000)
+    if (tick<demo.current.tick) {
+      ui(now,false)
+      drawSite(demo,demo.replay(tick),now/1000,0,true)
+      requestAnimationFrame(frame)
+      return
+    }
+    demoStart=undefined
+  }
   let shown=op.current
   const playing=!!replay && now>=replay.start && now<replay.stop
   if (replay && now>=replay.start) {

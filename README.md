@@ -23,11 +23,13 @@ Touch the cyan circle, then the pink square on the next run. The game saves each
 
 ### 02 · Site Take
 
+Watch the three-second bait demo or move to skip it. It uses a separate simulation and leaves all ten seconds on the first run's clock.
+
 1. Enter the cone, then escape to BAIT in the upper left. Your first recording saves when the patrol follows you far enough.
 2. Take the lower route. Once the decoy has diverted the patrol, stand on green P for one second. Wait for the ring to fill and go right to the pink KEY. This records your second shadow.
-3. Go below the chase and turn toward the green gate. It stays powered while your shadow holds P and for 1.4 seconds afterward. Enter before the ring runs out. Your crossing latches the gate and KEY unlocks the second gate. Hold Space on SITE for two continuous seconds to plant. Leaving or releasing cancels progress. The patrol hears the plant.
+3. Go below the chase and turn toward the green gate. It stays powered while your shadow holds P and for 1.4 seconds afterward. Enter before the ring runs out. Your crossing latches the gate and KEY unlocks the second gate. Hold Space on SITE for two continuous seconds to fill the ring. Leaving or releasing cancels progress.
 
-The defender locks onto a visible runner. It selects the nearest visible target on acquisition, breaking ties by recording order. A tag removes a shadow from targeting without changing its recording. You can still be caught while the patrol chases someone else.
+The guard locks onto the first runner it sees for the entire run. A line and an exclamation mark identify the target. If two runners enter sight on the same tick, the earlier recording wins the tie. Once the guard reaches the decoy, it stays there. Touching the guard still gets you caught.
 
 ### Controls and scores
 

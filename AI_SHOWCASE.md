@@ -71,3 +71,9 @@ The bundled Chrome tracing daemon timed out on startup. I used the WebStorm IDE 
 I capped the internal canvas at about 1.44 million pixels, shared the backing surface, reduced visual cone samples and limited idle redraws to 30 fps. The simulation rate and analytical vision test stay unchanged. The pixel cap trades some sharpness for less rendering work. Draw submission times were similar. I removed the temporary pages after measurement.
 
 I checked the title screen in the IDE Browser. The automated session test plays the six runs through simulated input, checks ranking and replay, and verifies the session limit despite retries. The suite passed 30 tests and the production build succeeded. A timed human playtest on the target PC is still needed.
+
+## Playtest follow-up · Guard and planting
+
+Players liked the audio but were unsure why the guard switched shadows or how to plant. The old logic could acquire another target after a tag or in response to planting. I changed it to acquire only once per run, including through the final plant. The guard stays at a captured decoy. Direct collisions, early exposure, the shutter and the clock remain hazards. Planting is safer once the decoy succeeds.
+
+The three-second preview uses an isolated SiteGame recording. The live HUD and board show the target, a hold prompt, the filling ring and cancellation. I inspected a demo frame and a partially filled plant ring in the IDE Browser using a temporary preview page, then removed the page. Tests cover the first sighting, simultaneous arrivals, risky shortcuts in runs two and three, cancellation, a successful second attempt and the plant deadline. A fresh human playtest is needed to judge comprehension.
