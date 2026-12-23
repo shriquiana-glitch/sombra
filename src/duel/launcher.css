@@ -1,0 +1,7 @@
+#duel {
+  position: absolute; top: .6cqw; left: 5.3%; padding: .7cqw 1.2cqw; gap: .8cqw;
+  border: 1px solid #53f1ee88; border-radius: 1cqw; background: #16132dda;
+  font-size: 1.55cqw; font-weight: 750;
+}
+#duel span { color: #53f1ee; font-size: 1.25cqw }
+#duel:hover { border-color: #53f1ee }
