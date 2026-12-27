@@ -20,3 +20,8 @@ export function record(level: Board, times: number[], ticks: number) {
   try { localStorage.setItem(key(level), JSON.stringify(best)) } catch { /* Keep this session's times. */ }
   return best
 }
+
+export function clearTimes(level:Board) {
+  try { localStorage.removeItem(key(level)) } catch { /* Storage can be disabled in kiosk mode. */ }
+  return []
+}

@@ -2,7 +2,7 @@ import './style.css'
 import { Game, HZ, LIMIT } from './game'
 import { Movement } from './input'
 import { colors, renderer } from './render'
-import { record, readTimes } from './scores'
+import { clearTimes, record, readTimes } from './scores'
 import { Sound } from './sound'
 import { signals, cues } from './feedback'
 import { SiteGame, PLANT, type SiteFrame } from './site'
@@ -22,6 +22,7 @@ let demoStart: number | undefined
 let demoTick=0
 const drawTraining = renderer(canvas,training.level)
 const drawSite = siteRenderer(canvas)
+const titleDemoTicks=demo.frames.length-1
 const scores = el('#scores'), times = el('#times'), soundButton = el('#sound')
 const play = el('#play'), watch = el('#watch'), skip = el('#skip')
 const clock = el('#clock'), timer = el('strong'), bar = el('#bar')
@@ -50,6 +51,7 @@ let previousAttempt:CoachSummary|undefined
 let renderedReview:CoachReview|undefined
 let reviewPauseStart:number|undefined
 let replay: {start:number; tick:number; stop:number; source?:{frames:SiteFrame[];round:number}} | undefined
+let titleDemoStart=performance.now()
 
 const active = () => stage==='site' ? op : training
 const complete = () => stage==='site' && op.phase==='won'
@@ -125,6 +127,7 @@ function finishCoach(outcome:CoachOutcome,now=performance.now()) {
   previousAttempt=review.summary
   renderedReview=undefined
   reviewPauseStart=now
+  lastInput=now
   renderCoach(review)
 }
 
@@ -170,6 +173,7 @@ function retryMission() {
 function start(title=false) {
   clearInput()
   demoStart=undefined
+  if (title) titleDemoStart=performance.now()
   op.restart()
   training.restart()
   stage=title?'title':'training'
@@ -288,6 +292,26 @@ function toggleSound() {
   soundButton.blur()
 }
 
+function toggleFullscreen() {
+  if (!document.fullscreenEnabled) return
+  try {
+    const change=document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+    void change.catch(()=>{})
+  } catch { /* Fullscreen can be unavailable in an embedded booth. */ }
+}
+
+function resetLeaderboard() {
+  best=clearTimes('mission')
+  showScores(!times.hidden)
+  lastInput=performance.now()
+}
+
+function titleDemoFrame(now:number):SiteFrame {
+  const cycle=titleDemoTicks+2*HZ
+  const tick=Math.floor((now-titleDemoStart)*HZ/1000)%cycle
+  return demo.replay(Math.min(tick,titleDemoTicks))
+}
+
 play.addEventListener('click',primary)
 coachRetry.addEventListener('click',retryMission)
 coachJump.addEventListener('click',jumpCoach)
@@ -306,10 +330,17 @@ window.addEventListener('pointerdown',e=>{
   if (!scores.contains(e.target as Node)) showScores(false)
 })
 window.addEventListener('keydown',e=>{
-  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
+  if (e.repeat) return
+  if (e.ctrlKey && e.shiftKey && e.code==='Backspace' && !e.altKey && !e.metaKey) {
+    e.preventDefault()
+    resetLeaderboard()
+    return
+  }
+  if (e.ctrlKey || e.altKey || e.metaKey) return
   if ((e.key==='Enter' || e.code==='Space') && [scores,soundButton,watch,coachJump,coachRetry,coachClose].some(button=>document.activeElement===button)) return
   sound.unlock()
   if (e.code==='KeyM') toggleSound()
+  else if (e.code==='KeyF') toggleFullscreen()
   else if (demoStart!==undefined && ['Escape','Space','Enter'].includes(e.code)) {
     demoStart=undefined
   }
@@ -440,7 +471,7 @@ function ui(now:number,playing:boolean) {
 }
 
 function frame(now:number) {
-  if (!review && now-lastInput>=IDLE_MS && (stage!=='title' || !times.hidden)) start(true)
+  if (now-lastInput>=IDLE_MS && (stage!=='title' || !times.hidden)) start(true)
   if (reviewPauseStart===undefined && now>=deadline && !expired && !complete()) {
     expired=true
     demoStart=undefined
@@ -496,6 +527,7 @@ function frame(now:number) {
     ui(now,showing)
     if (stage==='site') drawSite(op,shown,now/1000,intensity*Math.max(0,(shakeEnd-now)/270),showing,
       showing&&replayFrames?replayFrames:op.frames,showing?replayRound:op.round)
+    else if (stage==='title') drawSite(demo,titleDemoFrame(now),now/1000,0,true,demo.frames,demo.round)
     else drawTraining(training,now/1000,savedAt)
   }
   requestAnimationFrame(frame)

@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
 // Run the real controller, movement sampling, clock and scoring against a minimal DOM.
-vi.mock('../src/site-render',()=>({siteRenderer:()=>()=>{}}))
+const siteDrawCalls=vi.hoisted(()=>[] as unknown[][])
+vi.mock('../src/site-render',()=>({siteRenderer:()=> (...args:unknown[])=>siteDrawCalls.push(args)}))
 vi.mock('../src/render',()=>({
   colors: { A:'cyan', B:'pink', P:'green', Q:'violet', goal:'gold' },
   renderer: ()=>()=>{}
@@ -14,6 +15,7 @@ class Widget extends EventTarget {
   style = { setProperty() {} }
   classList = { toggle() {}, remove() {} }
   setAttribute(name:string,value:string) { this.attributes.set(name,value) }
+  blur() {}
   append() {}
   replaceChildren() {}
 }
@@ -33,11 +35,17 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
     return nodes.get(name)!
   }
   const save = vi.fn()
+  const remove = vi.fn()
+  const requestFullscreen=vi.fn().mockResolvedValue(undefined)
+  const exitFullscreen=vi.fn().mockResolvedValue(undefined)
   vi.spyOn(performance,'now').mockImplementation(()=>now)
   vi.stubGlobal('window',keys)
-  vi.stubGlobal('document',{querySelector:element,createElement:()=>new Widget()})
+  vi.stubGlobal('document',{
+    querySelector:element,createElement:()=>new Widget(),fullscreenEnabled:true,fullscreenElement:null,
+    exitFullscreen,documentElement:{requestFullscreen}
+  })
   vi.stubGlobal('requestAnimationFrame',(callback: FrameRequestCallback)=>{frame=callback})
-  vi.stubGlobal('localStorage',{getItem:()=>null,setItem:save})
+  vi.stubGlobal('localStorage',{getItem:()=>null,setItem:save,removeItem:remove})
   await import('../src/main')
 
   function run(code: string,ticks=0) {
@@ -48,6 +56,13 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
     }
     if (code) keys.dispatchEvent(Object.assign(new Event('keyup'),{code}))
   }
+  frame(now)
+  expect(siteDrawCalls[0][4]).toBe(true)
+  expect((siteDrawCalls[0][5] as unknown[]).length).toBeGreaterThan(1)
+  run('KeyM')
+  expect(element('#sound').attributes.get('aria-pressed')).toBe('true')
+  run('KeyF')
+  expect(requestFullscreen).toHaveBeenCalledOnce()
   run('Enter')
   run('KeyW',30)
   run('KeyD',41)
@@ -131,6 +146,11 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
   expect(element('#coach').hidden).toBe(true)
   expect(element('#progress').textContent).toBe('Local rank #1')
   const total=element('strong').textContent
+  keys.dispatchEvent(Object.assign(new Event('keydown'),{
+    code:'Backspace',key:'Backspace',ctrlKey:true,shiftKey:true,altKey:false,metaKey:false,repeat:false
+  }))
+  expect(element('#best').textContent).toBe('Local times')
+  expect(remove).toHaveBeenCalledWith('sombra.mission.v1')
   element('#watch').dispatchEvent(new Event('click'))
   run('',6)
   expect(element('#replay').hidden).toBe(false)
