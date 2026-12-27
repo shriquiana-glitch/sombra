@@ -1,5 +1,6 @@
-import { at, HZ, LIMIT, moveRunner, near, overlaps, type Track } from './game'
+import { at, HZ, moveRunner, near, overlaps, RADIUS, type Track } from './game'
 import type { Point } from './level'
+import { challengeConfig } from './challenge-config'
 
 export const site = {
   bounds: { x:80, y:222, w:992, h:352 },
@@ -14,16 +15,19 @@ export const site = {
   ],
   door: {x:706,y:354,w:40,h:108},
   inner: {x:829,y:354,w:36,h:108},
-  post: {x:625,y:408}
+  post: {x:625,y:408},
+  secondGuardSpawn: {x:1054,y:558},
+  patrol: {top:350,bottom:462}
 }
 
-export const SIGHT = 380
-export const HALF_ANGLE = .87
-export const PLANT = 2 * HZ
-export const CHARGE = HZ
-export const WINDOW = 84
-export const recoveryTicks = (tagged: number) => tagged & 2 ? 72 : 48
-const CATCH = 29
+export const SIGHT = challengeConfig.sight
+export const HALF_ANGLE = challengeConfig.halfAngle
+export const PLANT = challengeConfig.plantTicks
+export const CHARGE = challengeConfig.chargeTicks
+export const WINDOW = challengeConfig.gateWindowTicks
+export const recoveryTicks = (tagged: number) => tagged & 2 ?
+  challengeConfig.secondTagRecoveryTicks : challengeConfig.firstTagRecoveryTicks
+const CATCH = challengeConfig.catchRadius
 const layouts = [
   [...site.walls, site.door, site.inner], [...site.walls, site.inner],
   [...site.walls, site.door], site.walls
@@ -41,6 +45,8 @@ export type SiteFrame = {
   tick: number
   actors: Point[]
   guard: Guard
+  plantGuard: Guard|null
+  plantGuardSince: number
   seen: boolean
   waiting: boolean
   lateDoor: boolean
@@ -57,7 +63,7 @@ export type SiteFrame = {
 
 function initial(round: number): SiteFrame {
   return {
-    tick:0, actors:Array.from({length:round},()=>site.spawn),
+    tick:0, actors:Array.from({length:round},()=>site.spawn), plantGuard:null, plantGuardSince:-1,
     guard:{ pos:site.post, facing:Math.PI, patrol:1, target:null, recovery:0 },
     seen:false, waiting:false, lateDoor:false,
     tagged:0, diverted:false, charge:0, remaining:0, breached:false, open:false, planted:0, cancelled:0, targetSince:0
@@ -66,7 +72,7 @@ function initial(round: number): SiteFrame {
 
 // Slab clipping against every solid. The painted cone and detection share this ray.
 export function sightRange(from: Point, angle: number, outer: boolean, inner=outer) {
-  let limit = SIGHT
+  let limit:number = SIGHT
   const dir = {x:Math.cos(angle),y:Math.sin(angle)}
   for (const wall of solids(outer,inner)) {
     let enter = 0, exit = limit
@@ -109,24 +115,34 @@ function pursue(g: Guard, actors: Point[], tagged: number, outer: boolean, open:
   // The plant broadcasts its location even outside the cone.
   if (target===null && alarm) target=actors.length-1
   let patrol = g.patrol
-  const returning = Math.abs(g.pos.x-site.post.x)>3
+  const returning = Math.abs(g.pos.x-site.post.x)>challengeConfig.returnTolerance
   let aim: Point
   if (target!==null) aim = actors[target]
   else if (returning) aim = site.post
   else {
-    if (g.pos.y>=462) patrol=-1
-    if (g.pos.y<=350) patrol=1
-    aim = {x:site.post.x,y:g.pos.y+patrol*3}
+    if (g.pos.y>=site.patrol.bottom) patrol=-1
+    if (g.pos.y<=site.patrol.top) patrol=1
+    aim = {x:site.post.x,y:g.pos.y+patrol*challengeConfig.patrolStep}
   }
   // Line up with the entry instead of trying to walk through the jamb.
-  if (open && g.pos.x<site.door.x && aim.x>site.door.x && Math.abs(g.pos.y-408)>31) {
-    aim={x:682,y:408}
+  const doorCenterY=site.door.y+site.door.h/2
+  if (open && g.pos.x<site.door.x && aim.x>site.door.x &&
+    Math.abs(g.pos.y-doorCenterY)>challengeConfig.doorAlignmentTolerance) {
+    aim={x:site.door.x-challengeConfig.doorApproachOffset,y:doorCenterY}
   }
   const delta = {x:aim.x-g.pos.x,y:aim.y-g.pos.y}
-  const speed = target!==null ? 3.8 : returning ? 3 : 1.1
+  const speed = target!==null ? challengeConfig.chaseSpeed : returning ?
+    challengeConfig.returnSpeed : challengeConfig.patrolSpeed
   const pos = moveRunner(site.bounds,solids(outer,open),g.pos,delta,Math.min(speed,distance(g.pos,aim)))
   const facing = target===null && !returning ? Math.PI : Math.atan2(delta.y,delta.x)
   return {pos,facing,patrol,target,recovery:0}
+}
+
+function pursuePlantGuard(g:Guard,player:Point,outer:boolean,open:boolean):Guard {
+  const delta={x:player.x-g.pos.x,y:player.y-g.pos.y}
+  const pos=moveRunner(site.bounds,solids(outer,open),g.pos,delta,
+    Math.min(challengeConfig.plantGuardSpeed,distance(g.pos,player)))
+  return {...g,pos,facing:Math.atan2(delta.y,delta.x),target:2,recovery:0}
 }
 
 export type SitePhase = 'ready' | 'running' | 'caught' | 'timeout' | 'won'
@@ -164,12 +180,12 @@ export class SiteGame {
     const tick = f.tick+1
     const live = this.tracks.length
     const outer = f.remaining>0 || f.breached
-    const player = moveRunner(site.bounds,solids(outer,f.open),f.actors[live],direction)
+    const player = moveRunner(site.bounds,solids(outer,f.open),f.actors[live],direction,challengeConfig.runnerSpeed)
     const actors = [...this.tracks.map(track=>at(track,tick)),player]
     const seen = sees(f.guard,player,outer,f.open)
     let tagged = f.tagged
     let guard = pursue(f.guard,actors,tagged,outer,f.open,f.planted>0)
-    const caught = !f.guard.recovery && near(player,guard.pos,CATCH)
+    const mainCaught = !f.guard.recovery && near(player,guard.pos,CATCH)
     if (!f.guard.recovery) {
       for (let i=0;i<live;i++) {
         if (!(tagged & (1<<i)) && near(actors[i],guard.pos,CATCH)) {
@@ -178,32 +194,41 @@ export class SiteGame {
         }
       }
     }
-    const diverted = f.diverted || (guard.target===0 && guard.pos.x<=395 &&
-      near(actors[0],site.bait,40) && !(tagged&1))
+    const diverted = f.diverted || (guard.target===0 && guard.pos.x<=challengeConfig.diversionBoundaryX &&
+      near(actors[0],site.bait,challengeConfig.baitRadius) && !(tagged&1))
     const operator = diverted && live>=1 && !(tagged&2)
-    const charging = operator && near(actors[1],site.pulse,36)
+    const charging = operator && near(actors[1],site.pulse,challengeConfig.pulseRadius)
     const charge = charging ? Math.min(CHARGE,f.charge+1) : 0
     const remaining = charge===CHARGE ? WINDOW : Math.max(0,f.remaining-1)
     // Once the planter enters, latch the shutter so nobody is crushed or trapped.
     const breached = f.breached || (live===2 && outer && overlaps(player,site.door))
-    const open = f.open || (operator && (remaining>0 || breached) && near(actors[1],site.pad,35))
-    const planted = live===2 && open && space && near(player,site.plant,52) ? f.planted+1 : 0
+    const open = f.open || (operator && (remaining>0 || breached) && near(actors[1],site.pad,challengeConfig.keyRadius))
+    const planted = live===2 && open && space && near(player,site.plant,challengeConfig.plantRadius) ? f.planted+1 : 0
     const cancelled = planted ? 0 : f.planted ? HZ : Math.max(0,f.cancelled-1)
+    let plantGuard=f.plantGuard
+    let plantGuardSince=f.plantGuardSince
+    if (plantGuard) plantGuard=pursuePlantGuard(plantGuard,player,outer,open)
+    else if (planted) {
+      plantGuard={pos:site.secondGuardSpawn,facing:-Math.PI/2,patrol:1,target:live,recovery:0}
+      plantGuardSince=tick
+    }
+    const caught=mainCaught || !!plantGuard && near(player,plantGuard.pos,CATCH)
     const targetSince = guard.target===f.guard.target ? f.targetSince : tick
-    const atBait = live===0 && near(player,site.bait,40)
-    const atPlant = live===2 && near(player,site.plant,52)
+    const atBait = live===0 && near(player,site.bait,challengeConfig.baitRadius)
+    const atPlant = live===2 && near(player,site.plant,challengeConfig.plantRadius)
     const waiting = !direction.x && !direction.y && !space && !charging && !atBait && !atPlant && !f.guard.recovery
     const lateDoor = live===2 && open && !remaining && !breached && direction.x>0 &&
-      player.x<=site.door.x-14 && player.x>=site.door.x-62 &&
-      player.y+14>site.door.y && player.y-14<site.door.y+site.door.h
-    this.frames.push({tick,actors,guard,seen,waiting,lateDoor,tagged,diverted,charge,remaining,breached,open,planted,cancelled,targetSince})
+      player.x<=site.door.x-RADIUS && player.x>=site.door.x-challengeConfig.lateDoorCorridor &&
+      player.y+RADIUS>site.door.y && player.y-RADIUS<site.door.y+site.door.h
+    this.frames.push({tick,actors,guard,plantGuard,plantGuardSince,seen,waiting,lateDoor,
+      tagged,diverted,charge,remaining,breached,open,planted,cancelled,targetSince})
     if (caught) this.phase='caught'
     else if (planted===PLANT) this.phase='won'
     else if ((live===0 && diverted) || (live===1 && open)) {
       this.recordings.push(this.frames.slice())
       this.tracks.push(this.frames.map(frame=>frame.actors[live]))
       this.retry()
-    } else if (tick===LIMIT) this.phase='timeout'
+    } else if (tick===challengeConfig.runTicks) this.phase='timeout'
   }
 
   // Playback never runs AI, modifies a track or samples live input.

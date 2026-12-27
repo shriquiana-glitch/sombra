@@ -4,6 +4,7 @@ import { box, glow, polygon, spark } from './scenery'
 import { surface } from './surface'
 import { colors, runner } from './render'
 import { CHARGE, HALF_ANGLE, PLANT, WINDOW, recoveryTicks, sightRange, site, type SiteFrame, type SiteGame } from './site'
+import { challengeConfig } from './challenge-config'
 
 type Pen = CanvasRenderingContext2D
 const red = '#ff514b', gold = colors.goal, ink = '#100f24'
@@ -117,6 +118,40 @@ function defender(c:Pen,frame:SiteFrame,t:number) {
   if (frame.targetSince>0 && target===null && age<.4) circle(c,pos,35+age*60,'#ffffffaa',3)
 }
 
+function secondaryGuard(c:Pen,frame:SiteFrame,t:number) {
+  const guard=frame.plantGuard
+  if (!guard) return
+  const {x,y}=guard.pos
+  const target=frame.actors[frame.actors.length-1]
+  const age=(frame.tick-frame.plantGuardSince)/HZ
+  c.save()
+  c.beginPath()
+  c.moveTo(x,y)
+  c.lineTo(target.x,target.y-18)
+  c.strokeStyle=ink
+  c.lineWidth=7
+  c.stroke()
+  c.setLineDash([7,9])
+  c.strokeStyle=red
+  c.lineWidth=3
+  c.stroke()
+  c.setLineDash([])
+  c.translate(x,y)
+  c.rotate(guard.facing)
+  glow(c,0,0,54,red+'88')
+  polygon(c,ink,0,-28,28,0,0,28,-28,0)
+  polygon(c,red,0,-20,20,0,0,20,-20,0)
+  c.fillStyle='#fff9ec'
+  c.font='900 22px Arial'
+  c.textAlign='center'
+  c.textBaseline='middle'
+  c.fillText('2',0,1)
+  c.restore()
+  if (age<1.2) circle(c,guard.pos,34+age*55,red,4)
+  text(c,{x:Math.max(170,Math.min(990,x)),y:Math.max(242,y-56)},
+    age<1.5?'SECOND GUARD!':'GUARD 2',red,17)
+}
+
 function gate(c:Pen, door:typeof site.door, color:string, open:boolean, icon:string) {
   const mid=door.x+door.w/2
   box(c,open ? color+'24' : ink,door.x,door.y,door.w,door.h)
@@ -172,7 +207,7 @@ function floor(c:Pen,f:SiteFrame,t:number) {
     const badge={x:726,y:319}
     text(c,badge,'P',colors.P)
     circle(c,badge,22,ink,8)
-    circle(c,badge,22,f.remaining<24?red:colors.P,5,f.remaining/WINDOW)
+    circle(c,badge,22,f.remaining<challengeConfig.gateWarningTicks?red:colors.P,5,f.remaining/WINDOW)
   }
   glow(c,plant.x,plant.y,115,gold+'44')
   circle(c,plant,53,ink,11)
@@ -251,7 +286,8 @@ export function siteRenderer(canvas:HTMLCanvasElement) {
       runner(c,p,color,t,!near(p,past,0),p.x<past.x?-1:1,i===live)
     })
     defender(c,f,t)
-    if (live===2 && near(player,site.plant,52)) {
+    secondaryGuard(c,f,t)
+    if (live===2 && near(player,site.plant,challengeConfig.plantRadius)) {
       const done=f.planted===PLANT
       const hue=done?colors.A:f.planted>PLANT/2?red:gold
       circle(c,site.plant,64,ink,15)

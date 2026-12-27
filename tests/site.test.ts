@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { baitDemo, siteEffect, sitePrompt } from '../src/site-main'
 import { at, LIMIT, near, type Track } from '../src/game'
 import { CHARGE, PLANT, SiteGame, site, sees } from '../src/site'
+import { challengeConfig, medalForTicks, nextMedalTarget, nextTargetAfterMedal } from '../src/challenge-config'
 
 const right = { x:1, y:0 }, left = { x:-1,y:0 }, up = {x:0,y:-1}, down = {x:0,y:1}, wait = {x:0,y:0}
 function run(game:SiteGame, move:typeof right, ticks:number, hold=false) {
@@ -35,10 +36,26 @@ function reachSite(game:SiteGame) {
   run(game,right,116)
   expect(game.current.open).toBe(true)
   expect(game.current.breached).toBe(true)
-  expect(near(game.current.actors[2],site.plant,52)).toBe(true)
+  expect(near(game.current.actors[2],site.plant,challengeConfig.plantRadius)).toBe(true)
 }
 
 describe('Site Take',()=>{
+  it('awards inclusive medal tiers and exposes the next score target',()=>{
+    expect(medalForTicks(challengeConfig.medals.goldTicks)).toBe('gold')
+    expect(medalForTicks(challengeConfig.medals.goldTicks+1)).toBe('silver')
+    expect(medalForTicks(challengeConfig.medals.silverTicks+1)).toBe('bronze')
+    expect(medalForTicks(challengeConfig.medals.bronzeTicks+1)).toBeNull()
+    expect(nextMedalTarget(0)).toEqual({medal:'gold',ticks:challengeConfig.medals.goldTicks})
+    expect(nextMedalTarget(challengeConfig.medals.goldTicks+1)).toEqual({
+      medal:'silver',ticks:challengeConfig.medals.silverTicks
+    })
+    expect(nextMedalTarget(challengeConfig.medals.silverTicks+1)).toEqual({
+      medal:'bronze',ticks:challengeConfig.medals.bronzeTicks
+    })
+    expect(nextTargetAfterMedal('bronze',1100)).toEqual({
+      medal:'silver',ticks:challengeConfig.medals.silverTicks
+    })
+  })
   it('demonstrates the actual diversion without consuming a live run',()=>{
     const demo=baitDemo()
     expect(demo.round).toBe(2)
@@ -73,15 +90,33 @@ describe('Site Take',()=>{
     expect(game.current.guard.target).toBe(0)
   })
 
-  it('allows up to 39 ticks of hesitation at the site on the reference route',()=>{
+  it('allows 30 ticks of planting hesitation while the second guard approaches',()=>{
     const game=entry()
-    for(let delay=0;delay<=40;delay++) {
+    for(let delay=0;delay<=30;delay++) {
       game.retry()
       reachSite(game)
-      run(game,wait,delay)
-      run(game,wait,PLANT,true)
-      expect(game.phase, `delay = ${delay}`).toBe(delay<40 ? 'won' : 'caught')
+      run(game,wait,1,true)
+      run(game,wait,delay,true)
+      run(game,wait,PLANT-1-delay,true)
+      expect(game.phase, `delay = ${delay}`).toBe('won')
     }
+  })
+
+  it('spawns a warned second guard when planting begins and keeps it after cancellation',()=>{
+    const game=entry()
+    reachSite(game)
+    expect(game.current).toHaveProperty('plantGuard',null)
+    const before=game.current
+    run(game,wait,1,true)
+    const first=(game.current as unknown as {plantGuard?:{pos:{x:number;y:number}}|null}).plantGuard
+    expect(first).toBeDefined()
+    expect(first).not.toBeNull()
+    expect(sitePrompt(game).hint).toContain('SECOND GUARD')
+    expect(siteEffect(before,game.current).cue).toBe('alert')
+    run(game,wait,15)
+    expect(game.current.planted).toBe(0)
+    const after=(game.current as unknown as {plantGuard?:{pos:{x:number;y:number}}|null}).plantGuard
+    expect(after?.pos).not.toEqual(first?.pos)
   })
 
   it('catches a planter who waits too long after the alarm',()=>{
@@ -116,6 +151,9 @@ describe('Site Take',()=>{
     expect(game.current.charge).toBe(0)
     expect(game.current.open).toBe(false)
     expect(game.round).toBe(2)
+    expect(game.current.planted).toBe(0)
+    expect(game.current.plantGuard).toBeNull()
+    expect(game.current.actors).toHaveLength(2)
   })
   it('blocks a late planter even if the inner door has been unlocked',()=>{
     const game=entry()
@@ -161,14 +199,20 @@ describe('Site Take',()=>{
     run(game,right,100)
     expect(game.round).toBe(2)
     expect(game.current.open).toBe(false)
+    expect(game.current.planted).toBe(0)
+    expect(game.current.plantGuard).toBeNull()
+    expect(game.current.actors).toHaveLength(2)
     expect(game.current.actors[1].x).toBeLessThan(site.door.x)
   })
   it('recomputes the same pursuit on retry and replays exact snapshots including tags',()=>{
     const game=entry()
     const saved:Track[] = [...game.tracks]
+    expect(saved).toHaveLength(2)
+    expect(game.round).toBe(3)
     reachSite(game)
     run(game,wait,PLANT,true)
     expect(game.phase).toBe('won')
+    expect(medalForTicks(game.total)).toBe('gold')
     const first=game.frames
     expect(first.some(frame=>frame.guard.target===0)).toBe(true)
     const switches = first.slice(1).filter(f=>f.guard.target!==first[f.tick-1].guard.target)

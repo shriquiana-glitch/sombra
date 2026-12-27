@@ -9,6 +9,7 @@ import { SiteGame, PLANT, type SiteFrame } from './site'
 import { siteRenderer } from './site-render'
 import { baitDemo, siteEffect, sitePrompt } from './site-main'
 import { createCoachReview, timeline, type CoachOutcome, type CoachReview, type CoachSummary } from './coach'
+import { challengeConfig, medalForTicks, nextMedalTarget, nextTargetAfterMedal, type Medal } from './challenge-config'
 
 const el = (selector: string) => document.querySelector<HTMLElement>(selector)!
 const canvas = document.querySelector('canvas')!
@@ -25,6 +26,7 @@ const scores = el('#scores'), times = el('#times'), soundButton = el('#sound')
 const play = el('#play'), watch = el('#watch'), skip = el('#skip')
 const clock = el('#clock'), timer = el('strong'), bar = el('#bar')
 const objective = el('#objective'), hint = el('#hint'), mission = el('#mission')
+const medalTargetLabel=el('#medal-target')
 const level = el('#level'), progress = el('#progress'), lock = el('#lock')
 const header = el('header'), hud = el('#hud'), footer = el('footer')
 const replayPanel = el('#replay'), reel = el('#reel div')
@@ -34,6 +36,7 @@ const coachJump = el('#coach-jump') as HTMLButtonElement, coachRetry = el('#coac
 const coachLines = [1,2,3].map(i=>el(`#coach-line-${i}`))
 const coachMistakeMarker = el('#coach-mistake-marker')
 const seconds = (ticks:number) => (ticks/HZ).toFixed(2)
+const medalName = (medal:Medal) => medal[0].toUpperCase()+medal.slice(1)
 const IDLE_MS=45_000
 const MISSION_MS=115_000
 let stage: 'title' | 'training' | 'site' = 'title'
@@ -77,17 +80,25 @@ function clearInput() {
 
 function renderCoach(result:CoachReview) {
   const firstAttempt=result.comparison.startsWith('First attempt')
-  const headline=firstAttempt ? {
-    caught:'Caught',timeout:'Time expired',won:'Site secured'
-  }[result.summary.outcome] : result.comparison
-  const tip=result.mistake ? {
+  const earned=result.summary.outcome==='won' ? medalForTicks(result.summary.ticks) : null
+  const outcomeHeadline={caught:'Caught',timeout:'Time expired',won:'Site secured'}[result.summary.outcome]
+  const headline=result.summary.outcome==='won' ?
+    `${firstAttempt?'':result.comparison.replace(/\.$/,'')+' · '}${earned?medalName(earned)+' medal':'Site secured'}` :
+    firstAttempt?outcomeHeadline:result.comparison
+  const target=earned ? nextTargetAfterMedal(earned,result.summary.ticks) : nextTargetAfterMedal(null,0)
+  const targetTip=target.personal ?
+    `Next target: beat ${seconds(target.ticks)}s for a faster Gold.` :
+    `Next target: ${medalName(target.medal)} under ${seconds(target.ticks)}s.`
+  const advice=result.mistake ? {
     seen:'The guard saw you. Break line of sight before it locks on.',
     'late-door':'The green door closed before you crossed. Reach it before the window closes.',
     waiting:'You paused away from an objective. Keep moving toward the next goal.',
     contact:'The patrol caught you at contact. Stay clear of its path.'
   }[result.mistake.kind] : result.summary.outcome==='won' ?
-    'No clear mistake was confirmed. Keep the route that worked.' :
+    '' :
     'No single cause was clear in the saved frames. Change one route at a time.'
+  const tip=result.summary.outcome==='won' ? targetTip :
+    `${advice} Next: Bronze under ${seconds(challengeConfig.medals.bronzeTicks)}s.`
   label(coachTitle,headline)
   label(coachTip,tip)
   const paths=timeline(result.runs)
@@ -341,6 +352,20 @@ function ui(now:number,playing:boolean) {
   const reviewPending=!!replay && now<replay.start
   const reviewing=!!review && !playing && !reviewPending
   const remaining=Math.ceil((deadline-now)/1000)
+  medalTargetLabel.hidden=!site
+  if (site) {
+    const earned=won?medalForTicks(op.total):null
+    if (won) {
+      const target=nextTargetAfterMedal(earned,op.total)
+      label(medalTargetLabel,earned ? `${medalName(earned).toUpperCase()} MEDAL · NEXT: ${target.personal?
+        'BEAT '+seconds(target.ticks)+'s':' '+medalName(target.medal).toUpperCase()+' ≤'+seconds(target.ticks)+'s'}` :
+        `NO MEDAL · NEXT: BRONZE ≤${seconds(challengeConfig.medals.bronzeTicks)}s`)
+    } else {
+      const target=nextMedalTarget(op.total)
+      label(medalTargetLabel,`${op.total>challengeConfig.medals.bronzeTicks?'NEXT RUN':'TARGET'} · `+
+        `${medalName(target.medal).toUpperCase()} ≤${seconds(target.ticks)}s`)
+    }
+  }
   header.hidden=!title
   hud.hidden=title || playing || reviewing
   replayPanel.hidden=!playing
@@ -396,15 +421,17 @@ function ui(now:number,playing:boolean) {
   label(objective,expired?'Mission time expired':won?'Site secured!':prompt?.task ??
     (retry?'Time up! Try this run again':trainingTasks[round-1]))
   label(hint,expired?'Start a new mission':won?'Total time for all six runs':prompt?.hint ?? trainingHints[round-1])
-  const left=LIMIT-(site?op.current.tick:training.tick)
+  const runLimit=site?challengeConfig.runTicks:LIMIT
+  const left=runLimit-(site?op.current.tick:training.tick)
   const plant=site && op.current.planted>0 && !won
-  const urgent=expired || retry || (!won && (left<=HZ*2 || (plant && PLANT-op.current.planted<=HZ)))
+  const urgent=expired || retry || (!won && (left<=challengeConfig.runWarningTicks ||
+    (plant && PLANT-op.current.planted<=challengeConfig.plantWarningTicks)))
   const hue=urgent?'#ff766a':won?colors.goal:['#53f1ee','#ff829f','#ffd474'][round-1]
   objective.style.color=hue
   clock.style.color=urgent?'#ff766a':won?colors.goal:'#fff9ed'
   label(timer,won?seconds(score())+' s':expired?'0.00':seconds(plant?PLANT-op.current.planted:left))
   bar.hidden=won
-  bar.style.setProperty('--time',String(expired?0:plant?op.current.planted/PLANT:left/LIMIT))
+  bar.style.setProperty('--time',String(expired?0:plant?op.current.planted/PLANT:left/runLimit))
   lock.classList.toggle('active',!!prompt?.onSite && !won)
   lock.classList.toggle('waiting',!site || round!==3)
 }

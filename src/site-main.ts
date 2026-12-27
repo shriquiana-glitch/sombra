@@ -1,12 +1,16 @@
-import { HZ, LIMIT, near } from './game'
+import { HZ, near } from './game'
 import { CHARGE, PLANT, type SiteFrame, SiteGame, site } from './site'
+import { challengeConfig } from './challenge-config'
 import type { Cue } from './sound'
 
 export function siteEffect(before:SiteFrame,after:SiteFrame) {
   let shake=0
   let cue:Cue|undefined
   const target=after.guard.target
-  if (target!==before.guard.target) {
+  if (!before.plantGuard && after.plantGuard) {
+    cue='alert'
+    shake=8
+  } else if (target!==before.guard.target) {
     const live=target===after.actors.length-1
     cue=target===null ? (after.guard.recovery?'tag':'rewind') :
       live?'alert':target===0?'scan':'switch'
@@ -21,10 +25,10 @@ export function siteEffect(before:SiteFrame,after:SiteFrame) {
     cue='tag'
     shake=4
   } else if (after.planted && (after.planted===1 || after.planted%15===0)) {
-    cue=after.planted>=PLANT-HZ?'urgent':'charge'
+    cue=after.planted>=PLANT-challengeConfig.plantWarningTicks?'urgent':'charge'
     if (cue==='urgent') shake=2
   } else if (!after.planted && before.planted) cue='rewind'
-  else if (after.tick>=LIMIT-3*HZ && after.tick%HZ===0) cue='tick'
+  else if (after.tick>=challengeConfig.runTicks-challengeConfig.runCueLeadTicks && after.tick%HZ===0) cue='tick'
   return {cue,shake}
 }
 
@@ -33,7 +37,7 @@ export function sitePrompt(game: SiteGame) {
   const f = game.current
   const runner = game.round-1
   const hunting = f.guard.target===runner
-  const onSite = runner===2 && near(f.actors[runner],site.plant,52)
+  const onSite = runner===2 && near(f.actors[runner],site.plant,challengeConfig.plantRadius)
   const caught = game.phase==='caught'
   const failed = caught || game.phase==='timeout'
   const state = hunting ? 'On you!' : f.guard.recovery ? 'Recovering' :
@@ -53,7 +57,7 @@ export function sitePrompt(game: SiteGame) {
     } else if (f.charge) {
       task='Stay on P'
       hint='Wait for the green ring to fill'
-    } else if (f.actors[1].x>site.pulse.x+36) {
+    } else if (f.actors[1].x>site.pulse.x+challengeConfig.pulseRadius) {
       hint='Go back left to P and let the ring fill first'
     }
   } else if (runner===2) {
@@ -80,6 +84,10 @@ export function sitePrompt(game: SiteGame) {
     if (!f.diverted && runner) hint='Let the cyan shadow enter the cone first'
     else if (runner===2 && f.breached) hint='Head straight to SITE and plant immediately'
     else if (runner===1) hint='Charge P, then move right to KEY'
+  } else if (runner===2 && f.plantGuard) {
+    task=f.cancelled?'Plant cancelled':f.planted?'SECOND GUARD! Keep planting':'Second guard closing in'
+    hint=f.planted?'SECOND GUARD! Hold Space until the ring fills':
+      f.cancelled?'Second guard closing in · Return to SITE':'Alarm raised · Return to SITE and finish planting'
   }
   return {task,hint,state,failed,hunting,onSite}
 }

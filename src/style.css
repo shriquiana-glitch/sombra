@@ -78,6 +78,7 @@ li.current, li.current::marker { color: #ffd474 }
 #hud.complete #objective { font-size: 2.2cqw; margin-top: 1.5cqw }
 header b { color: #ffd474 }
 #mission { position: absolute; right: 5.5%; top: 4.8cqw; font-size: 1.55cqw; font-weight: 700; color: #ffd474; font-variant-numeric: tabular-nums }
+#medal-target { position: absolute; right: 5.5%; top: 7.1cqw; color: #ffd474; font-size: 1.25cqw; font-weight: 900; text-align: right }
 #mission.urgent, #progress.danger { color: #ff837b }
 #progress { font-size: 1.6cqw }
 #coach {
