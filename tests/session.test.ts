@@ -10,9 +10,10 @@ vi.mock('../src/render',()=>({
 class Widget extends EventTarget {
   hidden = false
   textContent = ''
+  attributes = new Map<string,string>()
   style = { setProperty() {} }
   classList = { toggle() {}, remove() {} }
-  setAttribute() {}
+  setAttribute(name:string,value:string) { this.attributes.set(name,value) }
   append() {}
   replaceChildren() {}
 }
@@ -65,12 +66,26 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
   run('KeyW',1)
   run('',600)
   expect(element('#coach').hidden).toBe(false)
-  expect(element('#coach-comparison').textContent).toContain('First attempt')
+  expect(element('#coach-title').textContent).not.toBe('')
+  expect(element('#coach-tip').textContent).not.toBe('')
+  expect(element('#coach-line-1').attributes.get('d')).toContain('M')
+  expect(element('#coach-mistake-marker').attributes.get('visibility')).toBe('visible')
   element('#coach-jump').dispatchEvent(new Event('click'))
   run('',1)
   expect(element('#replay').hidden).toBe(false)
-  run('Space')
-  run('',4)
+  run('',650)
+  expect(element('#coach').hidden).toBe(false)
+  now += 120_000
+  frame(now)
+  expect(element('#coach').hidden).toBe(false)
+  expect(element('#coach-retry').textContent).toBe('Retry')
+  run('Escape')
+  run('',1)
+  expect(element('#coach').hidden).toBe(true)
+  expect(element('#mission').textContent).not.toContain('Time up')
+  run('Enter')
+  run('KeyW',1)
+  run('',600)
   expect(element('#coach').hidden).toBe(false)
   element('#coach-retry').dispatchEvent(new Event('click'))
   run('KeyD',46)
@@ -98,7 +113,10 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
   run('',4)
   expect(element('#replay').hidden).toBe(true)
   expect(element('#coach').hidden).toBe(false)
-  expect(element('#coach-comparison').textContent).toContain('Improved by 3 mission stages')
+  expect(element('#coach-title').textContent).toContain('Improved by 3 mission stages')
+  element('#coach-close').dispatchEvent(new Event('click'))
+  run('',1)
+  expect(element('#coach').hidden).toBe(true)
   expect(element('#progress').textContent).toBe('Local rank #1')
   const total=element('strong').textContent
   element('#watch').dispatchEvent(new Event('click'))

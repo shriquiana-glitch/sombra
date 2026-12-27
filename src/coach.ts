@@ -96,26 +96,22 @@ export function createCoachReview(game:SiteGame,outcome:CoachOutcome,previous?:C
   return {summary,runs,mistake:diagnose(runs,outcome),comparison:compare(summary,previous)}
 }
 
-export function momentTime(tick:number) {
-  return `${(tick/HZ).toFixed(1)}s`
-}
-
 export function timeline(runs:SiteFrame[][]) {
   return [0,1,2].map(runner=>{
     const segments:{tick:number;x:number;y:number}[][]=[]
     let elapsed=0
     for (const frames of runs) {
       const points:{tick:number;x:number;y:number}[]=[]
-      for (const frame of frames) {
+      frames.forEach((frame,index)=>{
         const position=frame.actors[runner]
         if (position) points.push({
-          tick:elapsed,
+          tick:elapsed+index,
           x:(position.x-site.bounds.x)/site.bounds.w,
           y:(position.y-site.bounds.y)/site.bounds.h
         })
-        elapsed++
-      }
+      })
       if (points.length) segments.push(points)
+      elapsed+=Math.max(0,frames.length-1)
     }
     return segments
   })

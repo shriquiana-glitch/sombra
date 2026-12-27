@@ -123,6 +123,7 @@ describe('Coach Review',()=>{
     expect(game.recordings[1]).toHaveLength(game.tracks[1].length)
     const lanes=timeline([...game.recordings,game.frames])
     expect(lanes.map(lane=>lane.length)).toEqual([3,2,1])
+    expect(lanes[0][1][0].tick).toBe(game.recordings[0].length-1)
     expect(lanes[0][0][0]).toEqual({
       tick:0,
       x:(site.spawn.x-site.bounds.x)/site.bounds.w,

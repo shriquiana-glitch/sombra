@@ -8,7 +8,7 @@ import { signals, cues } from './feedback'
 import { SiteGame, PLANT, type SiteFrame } from './site'
 import { siteRenderer } from './site-render'
 import { baitDemo, siteEffect, sitePrompt } from './site-main'
-import { createCoachReview, momentTime, timeline, type CoachOutcome, type CoachReview, type CoachSummary } from './coach'
+import { createCoachReview, timeline, type CoachOutcome, type CoachReview, type CoachSummary } from './coach'
 
 const el = (selector: string) => document.querySelector<HTMLElement>(selector)!
 const canvas = document.querySelector('canvas')!
@@ -28,14 +28,11 @@ const objective = el('#objective'), hint = el('#hint'), mission = el('#mission')
 const level = el('#level'), progress = el('#progress'), lock = el('#lock')
 const header = el('header'), hud = el('#hud'), footer = el('footer')
 const replayPanel = el('#replay'), reel = el('#reel div')
-const action = el('#action'), coachPanel = el('#coach'), coachMistake = el('#coach-mistake')
-const coachComparison = el('#coach-comparison'), coachBudget = el('#coach-budget')
+const action = el('#action'), coachPanel = el('#coach'), coachTitle = el('#coach-title'), coachTip = el('#coach-tip')
+const coachClose = el('#coach-close') as HTMLButtonElement
 const coachJump = el('#coach-jump') as HTMLButtonElement, coachRetry = el('#coach-retry') as HTMLButtonElement
-const coachXLines = [1,2,3].map(i=>el(`#coach-x-${i}`))
-const coachYLines = [1,2,3].map(i=>el(`#coach-y-${i}`))
-const coachXDots = [1,2,3].map(i=>el(`#coach-x-dot-${i}`))
-const coachYDots = [1,2,3].map(i=>el(`#coach-y-dot-${i}`))
-const coachRunners = [1,2,3].map(i=>el(`#coach-runner-${i}`))
+const coachLines = [1,2,3].map(i=>el(`#coach-line-${i}`))
+const coachMistakeMarker = el('#coach-mistake-marker')
 const seconds = (ticks:number) => (ticks/HZ).toFixed(2)
 const IDLE_MS=45_000
 const MISSION_MS=115_000
@@ -48,6 +45,7 @@ let best=readTimes('mission')
 let review:CoachReview|undefined
 let previousAttempt:CoachSummary|undefined
 let renderedReview:CoachReview|undefined
+let reviewPauseStart:number|undefined
 let replay: {start:number; tick:number; stop:number; source?:{frames:SiteFrame[];round:number}} | undefined
 
 const active = () => stage==='site' ? op : training
@@ -78,45 +76,69 @@ function clearInput() {
 }
 
 function renderCoach(result:CoachReview) {
-  label(coachMistake,result.mistake ?
-    `${result.mistake.text} · Run ${result.mistake.run} · ${momentTime(result.mistake.tick)}` :
-    'No clear mistake was confirmed in the saved frames.')
-  label(coachComparison,result.comparison)
+  const firstAttempt=result.comparison.startsWith('First attempt')
+  const headline=firstAttempt ? {
+    caught:'Caught',timeout:'Time expired',won:'Site secured'
+  }[result.summary.outcome] : result.comparison
+  const tip=result.mistake ? {
+    seen:'The guard saw you. Break line of sight before it locks on.',
+    'late-door':'The green door closed before you crossed. Reach it before the window closes.',
+    waiting:'You paused away from an objective. Keep moving toward the next goal.',
+    contact:'The patrol caught you at contact. Stay clear of its path.'
+  }[result.mistake.kind] : result.summary.outcome==='won' ?
+    'No clear mistake was confirmed. Keep the route that worked.' :
+    'No single cause was clear in the saved frames. Change one route at a time.'
+  label(coachTitle,headline)
+  label(coachTip,tip)
   const paths=timeline(result.runs)
-  const total=Math.max(1,result.runs.reduce((ticks,run)=>ticks+run.length,0)-1)
-  const names=['● Shadow 1','■ Shadow 2','◆ You']
+  const total=Math.max(1,result.runs.reduce((ticks,run)=>ticks+run.length-1,0))
   for(let i=0;i<paths.length;i++) {
-    const trace=(coordinate:'x'|'y',offset:number)=>paths[i].map(segment=>segment.map((point,index)=>
-      `${index?'L':'M'} ${20+point.tick/total*580} ${offset+point[coordinate]*10}`
+    const trace=paths[i].map(segment=>segment.map((point,index)=>
+      `${index?'L':'M'} ${10+point.tick/total*580} ${i*20+2+point.y*16}`
     ).join(' ')).join(' ')
-    coachXLines[i].setAttribute('d',trace('x',3))
-    coachYLines[i].setAttribute('d',trace('y',16))
-    const points=paths[i].flat()
-    const end=points[points.length-1]
-    if (end) {
-      const time=20+end.tick/total*580
-      coachXDots[i].setAttribute('cx',String(time))
-      coachXDots[i].setAttribute('cy',String(3+end.x*10))
-      coachYDots[i].setAttribute('cx',String(time))
-      coachYDots[i].setAttribute('cy',String(16+end.y*10))
-    }
-    coachXDots[i].setAttribute('visibility',end?'visible':'hidden')
-    coachYDots[i].setAttribute('visibility',end?'visible':'hidden')
-    label(coachRunners[i],`${names[i]} · ${paths[i].length?'recorded':'not recorded'}`)
+    coachLines[i].setAttribute('d',trace)
   }
-  coachJump.textContent=result.mistake?'Jump to moment':'Replay final moment'
+  if (result.mistake) {
+    let tick=result.mistake.tick
+    for(let i=0;i<result.mistake.run-1;i++) tick+=result.runs[i].length-1
+    const x=10+tick/total*580
+    coachMistakeMarker.setAttribute('x1',String(x))
+    coachMistakeMarker.setAttribute('x2',String(x))
+    coachMistakeMarker.setAttribute('visibility','visible')
+  } else coachMistakeMarker.setAttribute('visibility','hidden')
 }
 
-function finishCoach(outcome:CoachOutcome) {
+function finishCoach(outcome:CoachOutcome,now=performance.now()) {
   if (review || stage!=='site') return
   review=createCoachReview(op,outcome,previousAttempt)
   previousAttempt=review.summary
   renderedReview=undefined
+  reviewPauseStart=now
   renderCoach(review)
+}
+
+function resumeReviewClock(now=performance.now()) {
+  if (reviewPauseStart===undefined) return
+  if (Number.isFinite(deadline)) deadline+=Math.max(0,now-reviewPauseStart)
+  reviewPauseStart=undefined
+}
+
+function closeCoach() {
+  if (!review) return
+  const now=performance.now()
+  clearInput()
+  replay=undefined
+  resumeReviewClock(now)
+  review=undefined
+  renderedReview=undefined
+  coachPanel.hidden=true
+  last=lastInput=now
+  pending=0
 }
 
 function retryMission() {
   if (!review) return
+  resumeReviewClock()
   if (expired) {
     start()
     return
@@ -147,6 +169,7 @@ function start(title=false) {
   review=undefined
   previousAttempt=undefined
   renderedReview=undefined
+  reviewPauseStart=undefined
   shakeEnd=0
   savedAt=-Infinity
   last=lastInput=performance.now()
@@ -203,13 +226,13 @@ function step(now:number) {
       intensity=12
       shakeEnd=now+270
       sound.play('miss')
-      finishCoach(op.phase==='caught'?'caught':'timeout')
+      finishCoach(op.phase==='caught'?'caught':'timeout',now)
     } else {
       effect(before,op.current,now)
       if (complete()) {
         best=record('mission',best,score())
         showScores(false)
-        finishCoach('won')
+        finishCoach('won',now)
         // The automatic highlight shares the time budget. Manual replays are post-game.
         if (deadline-now>1200) replay={start:now+650,tick:0,stop:deadline}
       }
@@ -256,6 +279,7 @@ function toggleSound() {
 play.addEventListener('click',primary)
 coachRetry.addEventListener('click',retryMission)
 coachJump.addEventListener('click',jumpCoach)
+coachClose.addEventListener('click',closeCoach)
 soundButton.addEventListener('click',toggleSound)
 scores.addEventListener('click',()=>{
   showScores(times.hidden)
@@ -271,7 +295,7 @@ window.addEventListener('pointerdown',e=>{
 })
 window.addEventListener('keydown',e=>{
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return
-  if ((e.key==='Enter' || e.code==='Space') && [scores,soundButton,watch,coachJump,coachRetry].some(button=>document.activeElement===button)) return
+  if ((e.key==='Enter' || e.code==='Space') && [scores,soundButton,watch,coachJump,coachRetry,coachClose].some(button=>document.activeElement===button)) return
   sound.unlock()
   if (e.code==='KeyM') toggleSound()
   else if (demoStart!==undefined && ['Escape','Space','Enter'].includes(e.code)) {
@@ -280,7 +304,12 @@ window.addEventListener('keydown',e=>{
   else if (replay) {
     if (['Escape','Space','Enter'].includes(e.code)) replay=undefined
   } else if (e.key==='Enter' || (stage==='title' && e.code==='Space')) primary()
+  else if (review && e.code==='Escape') closeCoach()
   else if (review && e.code==='KeyR') retryMission()
+  else if (review) {
+    e.preventDefault()
+    return
+  }
   else if (e.code==='Escape') showScores(false)
   else if (expired || complete()) {
     if (e.code==='KeyR') start()
@@ -324,14 +353,12 @@ function ui(now:number,playing:boolean) {
   watch.hidden=!won || playing || reviewing
   hint.hidden=title || playing || reviewing
   coachRetry.disabled=false
-  label(coachRetry,expired?'Start new mission':'Retry Site Take')
+  label(coachRetry,'Retry')
   if (reviewing && review) {
     if (renderedReview!==review) {
       renderCoach(review)
       renderedReview=review
     }
-    label(coachBudget,expired?'Mission clock expired · review remains available.':
-      `Mission clock continues during review · ${Math.floor(remaining/60)}:${String(Math.max(0,remaining%60)).padStart(2,'0')} left.`)
   }
   if (playing || reviewing) return
   if (!play.hidden) {
@@ -383,13 +410,13 @@ function ui(now:number,playing:boolean) {
 }
 
 function frame(now:number) {
-  if (now-lastInput>=IDLE_MS && (stage!=='title' || !times.hidden)) start(true)
-  if (now>=deadline && !expired && !complete()) {
+  if (!review && now-lastInput>=IDLE_MS && (stage!=='title' || !times.hidden)) start(true)
+  if (reviewPauseStart===undefined && now>=deadline && !expired && !complete()) {
     expired=true
     demoStart=undefined
     clearInput()
     sound.play('miss')
-    if (stage==='site' && (op.current.tick>0 || op.recordings.length>0)) finishCoach('timeout')
+    if (stage==='site' && (op.current.tick>0 || op.recordings.length>0)) finishCoach('timeout',now)
   }
   pending+=Math.max(0,now-last)*HZ
   last=now

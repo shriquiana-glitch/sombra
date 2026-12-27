@@ -55,44 +55,26 @@
     <section id="coach" hidden aria-labelledby="coach-title">
       <div class="coach-heading">
         <h2 id="coach-title">Coach Review</h2>
-        <p id="coach-comparison"></p>
+        <button id="coach-close" type="button" title="Close review (Escape)">Close</button>
       </div>
-      <p id="coach-mistake"></p>
+      <p id="coach-tip"></p>
       <div id="coach-timeline" aria-label="Recorded runner timeline">
-        <div class="coach-axis"><span>RUNNERS</span><span>START → END · saved ticks</span></div>
-        <div class="coach-lane">
-          <span id="coach-runner-1" class="runner-one">● Shadow 1 · not recorded</span>
-          <svg viewBox="0 0 600 30" role="img" aria-label="Shadow 1 X and Y position over simulation ticks">
-            <text x="1" y="10">X</text><line x1="18" y1="8" x2="600" y2="8"/>
-            <path id="coach-x-1"/><circle id="coach-x-dot-1" r="2.5"/>
-            <text x="1" y="25">Y</text><line x1="18" y1="21" x2="600" y2="21"/>
-            <path id="coach-y-1"/><circle id="coach-y-dot-1" r="2.5"/>
-          </svg>
+        <div class="coach-legend">
+          <span class="runner-one">● Shadow 1</span>
+          <span class="runner-two">■ Shadow 2</span>
+          <span class="runner-three">◆ You</span>
         </div>
-        <div class="coach-lane">
-          <span id="coach-runner-2" class="runner-two">■ Shadow 2 · not recorded</span>
-          <svg viewBox="0 0 600 30" role="img" aria-label="Shadow 2 X and Y position over simulation ticks">
-            <text x="1" y="10">X</text><line x1="18" y1="8" x2="600" y2="8"/>
-            <path id="coach-x-2"/><circle id="coach-x-dot-2" r="2.5"/>
-            <text x="1" y="25">Y</text><line x1="18" y1="21" x2="600" y2="21"/>
-            <path id="coach-y-2"/><circle id="coach-y-dot-2" r="2.5"/>
-          </svg>
-        </div>
-        <div class="coach-lane">
-          <span id="coach-runner-3" class="runner-three">◆ You · not recorded</span>
-          <svg viewBox="0 0 600 30" role="img" aria-label="Live runner X and Y position over simulation ticks">
-            <text x="1" y="10">X</text><line x1="18" y1="8" x2="600" y2="8"/>
-            <path id="coach-x-3"/><circle id="coach-x-dot-3" r="2.5"/>
-            <text x="1" y="25">Y</text><line x1="18" y1="21" x2="600" y2="21"/>
-            <path id="coach-y-3"/><circle id="coach-y-dot-3" r="2.5"/>
-          </svg>
-        </div>
+        <svg viewBox="0 0 600 60" role="img" aria-label="Colored traces show the runners; a red marker shows the primary mistake when known">
+          <path id="coach-line-1"/>
+          <path id="coach-line-2"/>
+          <path id="coach-line-3"/>
+          <line id="coach-mistake-marker" y1="0" y2="60"/>
+        </svg>
       </div>
       <div class="coach-actions">
-        <button id="coach-jump" type="button">Jump to moment</button>
-        <button id="coach-retry" type="button">Retry Site Take</button>
+        <button id="coach-retry" type="button">Retry</button>
+        <button id="coach-jump" type="button">Watch mistake</button>
       </div>
-      <p id="coach-budget"></p>
     </section>
     <div id="action" aria-live="polite">
       <button id="play"><span id="symbol">▶</span><span id="label">Start run</span><kbd id="key">Enter</kbd></button>
