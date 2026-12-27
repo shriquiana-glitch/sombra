@@ -80,3 +80,38 @@ header b { color: #ffd474 }
 #mission { position: absolute; right: 5.5%; top: 4.8cqw; font-size: 1.55cqw; font-weight: 700; color: #ffd474; font-variant-numeric: tabular-nums }
 #mission.urgent, #progress.danger { color: #ff837b }
 #progress { font-size: 1.6cqw }
+#coach {
+  position: absolute; z-index: 3; left: 10%; top: 15%; width: 80%; padding: 2cqw 2.4cqw 1.5cqw;
+  border: .2cqw solid #ffd474; border-radius: 1.2cqw; background: #17142df5;
+  box-shadow: 0 1cqw 4cqw #080713bb; text-align: left;
+}
+.coach-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 2cqw }
+#coach h2 { font-size: max(18px, 2.6cqw); color: #ffd474 }
+#coach-comparison { font-size: max(12px, 1.35cqw); color: #d7ceef; text-align: right }
+#coach-mistake { min-height: 2.8cqw; margin: 1cqw 0 .6cqw; font-size: max(15px, 1.9cqw); font-weight: 800; color: #fff8ee }
+#coach-timeline { display: grid; gap: .45cqw }
+.coach-axis { display: grid; grid-template-columns: 19cqw 1fr; gap: 1cqw; color: #a79dbf; font-size: max(10px, 1.05cqw); font-weight: 800 }
+.coach-lane { display: grid; grid-template-columns: 19cqw 1fr; align-items: center; gap: 1cqw; min-height: 2.6cqw }
+.coach-lane span { font-size: max(12px, 1.25cqw); font-weight: 800; color: #bcb3d3 }
+.coach-lane .runner-one { color: #53f1ee }
+.coach-lane .runner-two { color: #ff829f }
+.coach-lane .runner-three { color: #ffd474 }
+.coach-lane svg { width: 100%; height: max(24px, 3cqw); overflow: visible }
+.coach-lane text { fill: #bcb3d3; font-size: 15px; font-weight: 900 }
+.coach-lane line { stroke: #746b91; stroke-width: 1; stroke-dasharray: 3 6 }
+.coach-lane path { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round }
+#coach-x-1, #coach-y-1 { stroke: #53f1ee }
+#coach-x-2, #coach-y-2 { stroke: #ff829f }
+#coach-x-3, #coach-y-3 { stroke: #ffd474 }
+#coach-x-1, #coach-x-2, #coach-x-3 { stroke-dasharray: 3 2; stroke-width: 2; opacity: .75 }
+#coach-x-dot-1, #coach-y-dot-1 { fill: #53f1ee }
+#coach-x-dot-2, #coach-y-dot-2 { fill: #ff829f }
+#coach-x-dot-3, #coach-y-dot-3 { fill: #ffd474 }
+.coach-actions { display: flex; justify-content: center; gap: 1.2cqw; margin-top: 1.2cqw }
+.coach-actions button {
+  min-height: max(36px, 4.2cqw); padding: 0 1.8cqw; border: .14cqw solid #8273ad; border-radius: .8cqw;
+  background: #262044; font-size: max(13px, 1.55cqw); font-weight: 800;
+}
+.coach-actions button:last-child { background: #ffd474; border-color: #ffe6a0; color: #231830 }
+.coach-actions button:disabled { opacity: .55; cursor: default }
+#coach-budget { margin-top: .8cqw; font-size: max(11px, 1.15cqw); color: #bcb3d3; text-align: center }

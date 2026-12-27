@@ -41,6 +41,9 @@ export type SiteFrame = {
   tick: number
   actors: Point[]
   guard: Guard
+  seen: boolean
+  waiting: boolean
+  lateDoor: boolean
   tagged: number
   diverted: boolean
   charge: number
@@ -56,6 +59,7 @@ function initial(round: number): SiteFrame {
   return {
     tick:0, actors:Array.from({length:round},()=>site.spawn),
     guard:{ pos:site.post, facing:Math.PI, patrol:1, target:null, recovery:0 },
+    seen:false, waiting:false, lateDoor:false,
     tagged:0, diverted:false, charge:0, remaining:0, breached:false, open:false, planted:0, cancelled:0, targetSince:0
   }
 }
@@ -130,6 +134,7 @@ export type SitePhase = 'ready' | 'running' | 'caught' | 'timeout' | 'won'
 export class SiteGame {
   phase: SitePhase = 'ready'
   tracks: Track[] = []
+  recordings: SiteFrame[][] = []
   frames: SiteFrame[] = [initial(1)]
   get round() { return this.tracks.length+1 }
   get current() { return this.frames[this.frames.length-1] }
@@ -142,11 +147,13 @@ export class SiteGame {
 
   redo() {
     if (this.tracks.length) this.tracks.pop()
+    if (this.recordings.length) this.recordings.pop()
     this.retry()
   }
 
   restart() {
     this.tracks=[]
+    this.recordings=[]
     this.retry()
   }
 
@@ -159,6 +166,7 @@ export class SiteGame {
     const outer = f.remaining>0 || f.breached
     const player = moveRunner(site.bounds,solids(outer,f.open),f.actors[live],direction)
     const actors = [...this.tracks.map(track=>at(track,tick)),player]
+    const seen = sees(f.guard,player,outer,f.open)
     let tagged = f.tagged
     let guard = pursue(f.guard,actors,tagged,outer,f.open,f.planted>0)
     const caught = !f.guard.recovery && near(player,guard.pos,CATCH)
@@ -182,10 +190,17 @@ export class SiteGame {
     const planted = live===2 && open && space && near(player,site.plant,52) ? f.planted+1 : 0
     const cancelled = planted ? 0 : f.planted ? HZ : Math.max(0,f.cancelled-1)
     const targetSince = guard.target===f.guard.target ? f.targetSince : tick
-    this.frames.push({tick,actors,guard,tagged,diverted,charge,remaining,breached,open,planted,cancelled,targetSince})
+    const atBait = live===0 && near(player,site.bait,40)
+    const atPlant = live===2 && near(player,site.plant,52)
+    const waiting = !direction.x && !direction.y && !space && !charging && !atBait && !atPlant && !f.guard.recovery
+    const lateDoor = live===2 && open && !remaining && !breached && direction.x>0 &&
+      player.x<=site.door.x-14 && player.x>=site.door.x-62 &&
+      player.y+14>site.door.y && player.y-14<site.door.y+site.door.h
+    this.frames.push({tick,actors,guard,seen,waiting,lateDoor,tagged,diverted,charge,remaining,breached,open,planted,cancelled,targetSince})
     if (caught) this.phase='caught'
     else if (planted===PLANT) this.phase='won'
     else if ((live===0 && diverted) || (live===1 && open)) {
+      this.recordings.push(this.frames.slice())
       this.tracks.push(this.frames.map(frame=>frame.actors[live]))
       this.retry()
     } else if (tick===LIMIT) this.phase='timeout'

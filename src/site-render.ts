@@ -205,8 +205,10 @@ function trace(c:Pen,track:Track,color:string,t:number) {
 export function siteRenderer(canvas:HTMLCanvasElement) {
   const {c,begin}=surface(canvas)
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-  return (game:SiteGame,f:SiteFrame,t:number,shake:number,replaying:boolean)=>{
-    const live=game.round-1
+  return (game:SiteGame,f:SiteFrame,t:number,shake:number,replaying:boolean,
+    frames:SiteFrame[]=game.frames,round=game.round)=>{
+    const live=round-1
+    const replayFrame=(tick:number)=>frames[Math.max(0,Math.min(frames.length-1,Math.floor(tick)))]
     const player=f.actors[live]
     const danger=f.guard.target===live
     const dx = reduce.matches ? 0 : Math.sin(t*151)*shake
@@ -234,7 +236,7 @@ export function siteRenderer(canvas:HTMLCanvasElement) {
     }
     f.actors.forEach((p,i)=>{
       const color=i===live?'#fff9ed':palette[i]
-      const past=game.replay(f.tick-1).actors[i]
+      const past=replayFrame(f.tick-1).actors[i]
       if (f.tagged & (1<<i)) {
         c.save()
         c.globalAlpha=.24
@@ -243,7 +245,7 @@ export function siteRenderer(canvas:HTMLCanvasElement) {
         return
       }
       for (let k=2;k<=Math.min(20,f.tick);k+=2) {
-        const trail=game.replay(f.tick-k).actors[i]
+        const trail=replayFrame(f.tick-k).actors[i]
         box(c,color+'66',trail.x-2,trail.y-2,8-k*.25,8-k*.25,4)
       }
       runner(c,p,color,t,!near(p,past,0),p.x<past.x?-1:1,i===live)

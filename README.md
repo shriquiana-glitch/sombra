@@ -31,6 +31,8 @@ Watch the three-second bait demo or move to skip it. It uses a separate simulati
 
 The guard follows its visible target. When it loses sight or recovers from a tag, it can switch to the nearest visible runner. Ties favor earlier recordings. Planting attracts an unoccupied guard. Watch the colored line, target flash and exclamation mark. Each runner has a distinct pursuit sound. Contact is dangerous outside the recovery window.
 
+After every Site Take result—plant, capture, run timeout or mission deadline—**Coach Review** shows a tick-based timeline of all three runners' X/Y positions. It names one confirmed event (guard sight, a late arrival at the closed green door, or a sustained pause away from objectives), or says when the saved frames confirm no clear mistake. **Jump to moment** replays those saved world frames. **Retry Site Take** keeps the original 115-second deadline and compares completed stages with the previous attempt; after the deadline, start a new mission instead. Dusk Relay training is unchanged.
+
 ### Controls and scores
 
 - **R** retries one run. **Z** replaces the most recent shadow. **Shift+R** restarts the current stage. None of these extends the mission clock.
@@ -53,7 +55,7 @@ Open [the preview](http://127.0.0.1:4173/) and keep the local server running. Pl
 ## Implementation and verification
 
 - The game runs at 60 deterministic simulation ticks per second. Each track includes the spawn and up to 600 positions. Replays read samples directly and clamp to the endpoint.
-- Dusk Relay requires distinct shadows on A and B. Site Take requires a successful diversion, a second recording to power the doors, and a third live runner to plant. The final replay reads the recorded defender, gates, runners and plant progress.
+- Dusk Relay requires distinct shadows on A and B. Site Take requires a successful diversion, a second recording to power the doors, and a third live runner to plant. Final and Coach replays read complete saved world frames; Coach timelines separate each run and never extrapolate missing runners.
 - The former Chain Reaction level remains a test fixture. Its timed switch mechanic now participates in the mission. There is no level selector.
-- Vitest covers both levels, deterministic pursuit, expired gates, interrupted planting, scoring, replay, idle reset and the full session with a simulated clock and interface.
+- Vitest covers both levels, deterministic pursuit, expired gates, interrupted planting, scoring, replay, idle reset and the full session with a simulated clock and interface. Coach Review tests verify diagnosis ticks against real simulation frames, required waits, saved snapshots, retry synchronization and improvement comparison.
 - See [AI_SHOWCASE.md](AI_SHOWCASE.md) for test notes and performance measurements. Licensed under [MIT](LICENSE).

@@ -83,3 +83,18 @@ The designer found the permanent lock too easy. I restored the previous visibili
 I shortened the first hold to 15 ticks but mistakenly left a 119-tick expectation there. A temporary trace showed the game still running at tick 337 with 15 ticks of progress. I checked the full 119-tick boundary both before a late cancellation and after an early one. The reference route wins on tick 442 with no delay, or up to 39 ticks later. A 40-tick delay leads to capture on tick 482. This is a simulated timing margin, not human playtest data. No rule was changed to fix the test.
 
 The three-second preview uses an isolated SiteGame recording. The live HUD and board show the target, a hold prompt, the filling ring and cancellation. I inspected a demo frame and a partially filled plant ring in the IDE Browser using a temporary preview page, then removed the page. Tests cover the first sighting, simultaneous arrivals, risky shortcuts in runs two and three, cancellation, a successful second attempt and the plant deadline. A fresh human playtest is needed to judge comprehension.
+
+## Coach Review · December 27, 2026
+
+I continued from `prototype/mission` at `8a2f2f6` on `prototype/coach-review`. After every completed Site Take attempt, the controller now shows three runner timelines built from complete saved world frames, one evidence-backed observation, a jump into the selected run's replay and a retry comparison. Retry restarts Site Take only; it retains the original mission deadline and leaves Dusk Relay training and campaign score storage unchanged.
+
+### Mistakes and fixes
+
+- My first late-door check required physical contact with the shutter. A route test showed the guard can catch the player just before contact, so I changed it to require a real rightward approach within the short blocked-door corridor after the green window expires.
+- Joining all frames into one SVG line drew a false teleport between runs when each runner returned to spawn. I split the plotted paths at each run boundary and leave unrecorded runners blank.
+- The first wait test stopped on BAIT, which is an objective rather than wasted time. I excluded waits at BAIT, during the key charge, at SITE, and during guard recovery; a wait diagnosis now requires a sustained stationary interval away from objectives.
+
+### Checks and limits
+
+- `npm test` passed all 43 tests across 7 files; `npm run build` passed TypeScript and Vite. The focused Coach/session checks validate diagnostic ticks against simulated frames, spawn-inclusive snapshots, retry/redo/restart synchronization, timeline separation, replay navigation, deadline preservation and an improved retry.
+- These are simulation and controller tests, not human playtests. No browser-based keyboard, five-second readability, screen-reader or sound-quality playtest was performed; clarity at the target display remains to be confirmed by a person.
