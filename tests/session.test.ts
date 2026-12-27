@@ -76,13 +76,22 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
   expect(element('#replay').hidden).toBe(false)
   run('',650)
   expect(element('#coach').hidden).toBe(false)
-  now += 120_000
+  run('',1)
+  const missionRemaining=()=>{
+    const value=/([0-9]+):([0-9]{2})/.exec(element('#mission').textContent)
+    return value?Number(value[1])*60+Number(value[2]):NaN
+  }
+  const beforeReview=missionRemaining()
+  now += 20_000
   frame(now)
   expect(element('#coach').hidden).toBe(false)
+  expect(missionRemaining()).toBe(beforeReview)
   expect(element('#coach-retry').textContent).toBe('Retry')
   run('Escape')
   run('',1)
   expect(element('#coach').hidden).toBe(true)
+  expect(missionRemaining()).toBeGreaterThanOrEqual(beforeReview-1)
+  expect(missionRemaining()).toBeLessThanOrEqual(beforeReview)
   expect(element('#mission').textContent).not.toContain('Time up')
   run('Enter')
   run('KeyW',1)

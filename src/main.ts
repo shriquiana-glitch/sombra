@@ -287,6 +287,7 @@ function toggleSound() {
   soundButton.title=name+' (M)'
   soundButton.blur()
 }
+
 play.addEventListener('click',primary)
 coachRetry.addEventListener('click',retryMission)
 coachJump.addEventListener('click',jumpCoach)
@@ -351,7 +352,7 @@ function ui(now:number,playing:boolean) {
   const game=active()
   const reviewPending=!!replay && now<replay.start
   const reviewing=!!review && !playing && !reviewPending
-  const remaining=Math.ceil((deadline-now)/1000)
+  const remaining=Math.ceil((deadline-(reviewPauseStart ?? now))/1000)
   medalTargetLabel.hidden=!site
   if (site) {
     const earned=won?medalForTicks(op.total):null
@@ -385,6 +386,12 @@ function ui(now:number,playing:boolean) {
       renderedReview=review
     }
   }
+  if (!title) {
+    const during=remaining>0 && Number.isFinite(remaining)
+    label(mission,won?'Mission complete':during ?
+      'Mission  '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0') : expired?'Time up':'1:55 limit')
+    mission.classList.toggle('urgent',remaining<=15 && !won)
+  }
   if (playing || reviewing) return
   if (!play.hidden) {
     label(el('#label'),title?'Start mission':retry?'Retry round':'Play again')
@@ -392,10 +399,6 @@ function ui(now:number,playing:boolean) {
     label(el('#symbol'),retry?'↻':'▶')
   }
   if (title) return
-  const during=remaining>0 && Number.isFinite(remaining)
-  label(mission,won?'Mission complete':during ?
-    'Mission  '+Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0') : expired?'Time up':'1:55 limit')
-  mission.classList.toggle('urgent',remaining<=15 && !won)
   if (demoStart!==undefined && !expired) {
     label(level,'02   /   Site Take')
     label(progress,'Bait demo')
