@@ -98,3 +98,11 @@ I continued from `prototype/mission` at `8a2f2f6` on `prototype/coach-review`. A
 
 - `npm test` passed all 43 tests across 7 files; `npm run build` passed TypeScript and Vite. The focused Coach/session checks validate diagnostic ticks against simulated frames, spawn-inclusive snapshots, retry/redo/restart synchronization, timeline separation, replay navigation, deadline preservation and an improved retry.
 - These are simulation and controller tests, not human playtests. No browser-based keyboard, five-second readability, screen-reader or sound-quality playtest was performed; clarity at the target display remains to be confirmed by a person.
+
+## Release preparation · December 27, 2026
+
+Coach Review was simplified and its open panel pauses the mission clock. The challenge gained a second planting guard, configurable timings and medal targets. The booth title gained a recorded demo, idle reset, fullscreen and a local leaderboard reset. Automated tests exercised these changes; the most recent prior run passed 46 tests and the production build.
+
+An IDE Browser check showed a title screen at 800 × 600, but subsequent reloads timed out. The final build's keyboard focus, resize, tab switching, offline operation, blocked or empty storage and console checks remain pending in Chrome; none is claimed as a passed browser QA check. No human playtest was performed.
+
+For deployment, I fast-forwarded `main` to `prototype/coach-review`, set Vite's asset base to a relative path, and added a GitHub Pages workflow that tests and builds before deployment. Pages activation and the deployed site still require verification on GitHub.
