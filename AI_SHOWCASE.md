@@ -83,3 +83,19 @@ The designer found the permanent lock too easy. I restored the previous visibili
 I shortened the first hold to 15 ticks but mistakenly left a 119-tick expectation there. A temporary trace showed the game still running at tick 337 with 15 ticks of progress. I checked the full 119-tick boundary both before a late cancellation and after an early one. The reference route wins on tick 442 with no delay, or up to 39 ticks later. A 40-tick delay leads to capture on tick 482. This is a simulated timing margin, not human playtest data. No rule was changed to fix the test.
 
 The three-second preview uses an isolated SiteGame recording. The live HUD and board show the target, a hold prompt, the filling ring and cancellation. I inspected a demo frame and a partially filled plant ring in the IDE Browser using a temporary preview page, then removed the page. Tests cover the first sighting, simultaneous arrivals, risky shortcuts in runs two and three, cancellation, a successful second attempt and the plant deadline. A fresh human playtest is needed to judge comprehension.
+
+## Local Duel · December 27, 2026
+
+I completed the pass-and-play Duel entry that `duel.html` already referenced. The page now connects the deterministic Duel model to trap selection, fixed 60 Hz movement, recorded shadow playback, continuous planting, role exchange, accumulated three-run scoring and Canvas visuals. `R` retries the current attack while preserving the other player's result; `Shift+R` clears the match. Duel does not write to the campaign leaderboard.
+
+### Mistakes and fixes
+
+- The first production build failed because `duel.html` imported `src/duel/main.ts`, which did not exist. I added the controller and renderer, then confirmed Vite emitted both entry pages.
+- My first hand calculation expected the all-upper-trap reference route to score 904 ticks. A focused test showed 847 because the runner records as soon as it enters pad radius and gates follow the replayed tracks. I corrected the test and README to the observed 847-tick (14.12-second) result without changing simulation rules.
+- Added explicit retry/restart tests, a fewer-than-three-runs gate test, and a reference-route score assertion; retained the 27-combination route test for each role.
+
+### Checks and limitations
+
+- `npm test`: 46 tests passed across 7 files. `npm run build`: TypeScript and Vite passed and emitted `duel.html` and the Duel assets.
+- The local Vite server returned HTTP 200 for `/`, `/duel.html`, `/src/duel/main.ts` and `/src/duel/render.ts`.
+- These are automated simulation/build/HTTP checks, not a human playtest. I did not validate real keyboard timing, screen-reader use, visual clarity or sound quality in a browser; a human pass-and-play session remains necessary.

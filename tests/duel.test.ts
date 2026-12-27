@@ -52,6 +52,14 @@ function trap(d:Duel) {
 }
 
 describe('Local Duel',()=>{
+  it('plants on the three-run reference route with the top trap in each run',()=>{
+    const d=new Duel()
+    attack(d,[0,0,0])
+    expect(d.results[0]).toEqual({outcome:'plant',ticks:847})
+    expect(d.tracks).toHaveLength(2)
+    expect(d.phase).toBe('swap')
+  })
+
   it('plants with both sides for every legal placement sequence, with spare time',()=>{
     const [a,b,c]=arena.spots
     let combinations=0
@@ -95,6 +103,46 @@ describe('Local Duel',()=>{
     expect(d.open(0)).toBe(true)
     expect(d.open(1)).toBe(false)
     expect(d.planted).toBe(0)
+  })
+
+  it('requires both permanent pad recordings before the third route can reach the site',()=>{
+    const d=new Duel()
+    d.place(0)
+    move(d,1,0,60)
+    move(d,0,-1,18)
+    expect(d.tracks).toHaveLength(1)
+    expect(d.round).toBe(2)
+    expect(d.open(1)).toBe(false)
+
+    d.place(2)
+    move(d,1,0,180)
+    expect(d.tracks).toHaveLength(1)
+    expect(d.round).toBe(2)
+    expect(d.player.x).toBeLessThan(arena.doors[1].x)
+    expect(d.onSite).toBe(false)
+  })
+
+  it('retries one turn without losing the other result and fully restarts separately',()=>{
+    const d=new Duel()
+    attack(d,[0,1,2])
+    const first=d.results[0]
+    d.swap()
+    d.place(0)
+    move(d,1,0,10)
+    d.retry()
+    expect(d.results).toEqual([first])
+    expect(d.attacker).toBe(2)
+    expect(d.tracks).toEqual([])
+    expect(d.traps).toEqual([])
+
+    attack(d,[0,1,2])
+    d.retry()
+    expect(d.results).toEqual([first])
+    expect(d.attacker).toBe(2)
+    d.restart()
+    expect(d.results).toEqual([])
+    expect(d.attacker).toBe(1)
+    expect(d.phase).toBe('placing')
   })
 
   it('keeps earlier traps lethal, freezes at handoff and draws on two failed attacks',()=>{

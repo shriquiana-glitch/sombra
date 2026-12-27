@@ -19,7 +19,8 @@ button, a {
   background: #191431eb; color: inherit; border-radius: 1cqw; border: .12cqw solid #afa4de77;
   font: 650 1.4cqw "Segoe UI", sans-serif; cursor: pointer; padding: .6cqw 1.2cqw; text-decoration: none;
 }
-button:hover, a:hover { border-color: white; filter: brightness(1.18) }
+button:hover:not(:disabled), a:hover { border-color: white; filter: brightness(1.18) }
+button:disabled { cursor: default; opacity: .55 }
 :focus-visible { outline: .25cqw solid white; outline-offset: .3cqw }
 nav a, #run { justify-self: start }
 #audio, #clock { justify-self: end }
@@ -32,10 +33,12 @@ header { top: 10.7%; font-weight: 800; text-shadow: 0 .25cqw .45cqw #170f2b }
 h1,h2,p { margin: 0 }
 h1 { font-size: 3.4cqw; color: var(--accent) }
 p { font-size: 1.9cqw; font-weight: 600 }
-#task { position: absolute; width: 100%; top: 19%; text-shadow: 0 .15cqw .45cqw #130d29 }
+#task { position: absolute; width: 90%; left: 5%; top: 19%; text-shadow: 0 .15cqw .45cqw #130d29 }
+#spots { position: absolute; inset: 0; pointer-events: none }
 #spots button {
-  position: absolute; width: 3.65cqw; height: 3.65cqw; transform: translate(-50%,-50%);
+  position: absolute; z-index: 1; width: 3.65cqw; height: 3.65cqw; transform: translate(-50%,-50%);
   border: .2cqw dashed #ffc6bd; border-radius: 50%; padding: 0; font-size: 1.8cqw;
+  pointer-events: auto;
 }
 #spots button[aria-pressed=true] { background: #fc655f; border: .24cqw solid white; color: #250f27 }
 section {

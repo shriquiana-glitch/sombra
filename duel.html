@@ -7,12 +7,12 @@
   <link rel="icon" href="data:,">
 </head>
 <body>
-  <canvas aria-label="Two shadow gates and a plant site. Avoid red circles."></canvas>
+  <canvas aria-label="Local two-player duel arena. Player one is a circle, player two is a diamond, and red crossed markers are traps."></canvas>
   <main>
     <nav>
       <a href="./">‹ Menu</a>
       <strong>DUEL <b>1v1</b></strong>
-      <button id="audio">Sound on</button>
+      <button id="audio" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)">Sound on</button>
     </nav>
     <header>
       <div id="run"></div>
@@ -21,15 +21,15 @@
     </header>
     <p id="task"></p>
     <div id="spots" aria-label="Trap positions">
-      <button>1</button><button>2</button><button>3</button>
+      <button type="button" aria-label="Trap site 1">1</button><button type="button" aria-label="Trap site 2">2</button><button type="button" aria-label="Trap site 3">3</button>
     </div>
-    <section hidden>
+    <section hidden aria-live="polite">
       <small></small>
       <h2></h2>
       <p id="scores"></p>
     </section>
     <footer>
-      <button id="confirm"><span></span><kbd>Enter</kbd></button>
+      <button id="confirm" type="button"><span></span><kbd>Enter</kbd></button>
       <strong id="move"></strong>
       <p id="hint"></p>
     </footer>

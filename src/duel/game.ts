@@ -36,11 +36,27 @@ export class Duel {
 
   swap() {
     if (this.phase!=='swap') return
+    this.resetAttempt()
+    this.phase='placing'
+  }
+
+  retry() {
+    if (this.phase==='swap' || this.phase==='result') this.results.pop()
+    this.resetAttempt()
+    this.phase='placing'
+  }
+
+  restart() {
+    this.results=[]
+    this.resetAttempt()
+    this.phase='placing'
+  }
+
+  private resetAttempt() {
     this.traps=[]
     this.tracks=[]
     this.path=[arena.spawn]
     this.planted=0
-    this.phase='placing'
   }
 
   // Each recording ends at its own pad. Once open, a gate stays safe to cross.
