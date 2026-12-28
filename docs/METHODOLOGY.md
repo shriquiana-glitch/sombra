@@ -8,7 +8,7 @@ Simulation runs at 60 ticks per second independently of rendering. Tracks includ
 
 ## Verification
 
-Run `npm test` and `npm run build`. Vitest exercises the reference inputs in the README, distinct pad occupancy, pursuit, doors, planting, saved-frame replay, coach diagnoses, scores and a simulated controller session. The release preparation run passed 46 tests across eight files and the TypeScript/Vite build. The generated HTML was inspected for relative asset URLs. These are automated and artifact checks, not browser QA or human playtests.
+Run `npm test` and `npm run build`. Vitest exercises the reference inputs in the [play guide](PLAY_GUIDE.md), distinct pad occupancy, pursuit, doors, planting, saved-frame replay, coach diagnoses, scores and a simulated controller session. The release preparation run passed 46 tests across eight files and the TypeScript/Vite build. The generated HTML was inspected for relative asset URLs. These are automated and artifact checks, not browser QA or human playtests.
 
 The challenge tests demonstrate a winning scripted route, interrupted planting and retry behavior. The test labeled as planting hesitation continues holding Space throughout its loop, so it does not establish a 30-tick human reaction margin. Fairness, timing tolerance, readability, audio comfort and performance on the target Windows PC remain unverified by people.
 

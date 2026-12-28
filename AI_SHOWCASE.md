@@ -110,3 +110,9 @@ For deployment, I fast-forwarded `main` to `prototype/coach-review`, set Vite's 
 The release check passed 46 Vitest tests and the TypeScript/Vite build. Inspection of the generated HTML confirmed relative JavaScript and stylesheet paths; it did not test a browser or a Pages deployment. I pushed `main` and the Coach Review branch to GitHub.
 
 For documentation, I corrected the stated green-gate window from 1.4 to 1.3 seconds, updated Coach controls and medal thresholds, and added the tested input routes and minimum-run argument. On reviewing the challenge tests, I found that the test named for 30 ticks of planting hesitation holds Space continuously, so it does not prove a 30-tick reaction margin. Human tolerance and fairness remain unverified. I retained the existing MIT license and added only the project-relative Git mapping from `.idea`, excluding personal workspace settings.
+
+## Judge-facing README · December 27, 2026
+
+I shortened the README around the play link, three-step introduction, controls, local setup, tools and license. I moved the detailed instructions, tested input routes and minimum-run argument into `docs/PLAY_GUIDE.md` and updated the methodology link. The image is a screenshot of the live game's title-screen demo captured with headless Chrome; it is not a recreated mockup.
+
+The live page responded and the captured image was inspected. An initial browser-location check timed out; a direct path check succeeded. `npm test` passed 46 tests across eight files and `npm run build` passed. These are automated checks; the screenshot capture was not browser QA or a human playtest. The final-browser and playtesting checks remain pending. No gameplay or simulation was changed.
