@@ -11,11 +11,12 @@ vi.mock('../src/render',()=>({
 class Widget extends EventTarget {
   hidden = false
   textContent = ''
+  blurCount = 0
   attributes = new Map<string,string>()
   style = { setProperty() {} }
   classList = { toggle() {}, remove() {} }
   setAttribute(name:string,value:string) { this.attributes.set(name,value) }
-  blur() {}
+  blur() { this.blurCount++ }
   append() {}
   replaceChildren() {}
 }
@@ -59,8 +60,11 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
   frame(now)
   expect(siteDrawCalls[0][4]).toBe(true)
   expect((siteDrawCalls[0][5] as unknown[]).length).toBeGreaterThan(1)
+  expect(element('#sound-hint').hidden).toBe(false)
   run('KeyM')
   expect(element('#sound').attributes.get('aria-pressed')).toBe('true')
+  expect(element('#sound-hint').hidden).toBe(true)
+  expect(element('#label').textContent).toBe('Start mission')
   run('KeyF')
   expect(requestFullscreen).toHaveBeenCalledOnce()
   run('Enter')
@@ -89,9 +93,19 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
   element('#coach-jump').dispatchEvent(new Event('click'))
   run('',1)
   expect(element('#replay').hidden).toBe(false)
-  run('',650)
+  expect(element('#replay-close').hidden).toBe(false)
+  expect(nodes.has('#replay-close')).toBe(true)
+  element('#replay-close').dispatchEvent(new Event('click'))
+  expect(element('#replay-close').blurCount).toBe(1)
+  run('',3)
+  expect(element('#replay').hidden).toBe(true)
+  expect(element('#coach').hidden).toBe(true)
+  run('',3)
+  expect(element('#coach').hidden).toBe(true)
+  run('Enter')
+  run('KeyW',1)
+  run('',600)
   expect(element('#coach').hidden).toBe(false)
-  run('',1)
   const missionRemaining=()=>{
     const value=/([0-9]+):([0-9]{2})/.exec(element('#mission').textContent)
     return value?Number(value[1])*60+Number(value[2]):NaN
@@ -102,17 +116,22 @@ it('plays both levels, skips and repeats the highlight, then returns to the titl
   expect(element('#coach').hidden).toBe(false)
   expect(missionRemaining()).toBe(beforeReview)
   expect(element('#coach-retry').textContent).toBe('Retry')
-  run('Escape')
+  element('#coach-jump').dispatchEvent(new Event('click'))
   run('',1)
+  expect(element('#replay').hidden).toBe(false)
+  run('Escape')
+  run('',3)
+  expect(element('#replay').hidden).toBe(true)
+  expect(element('#coach').hidden).toBe(false)
+  element('#coach-close').dispatchEvent(new Event('click'))
+  run('',3)
+  expect(element('#coach').hidden).toBe(true)
+  run('',3)
   expect(element('#coach').hidden).toBe(true)
   expect(missionRemaining()).toBeGreaterThanOrEqual(beforeReview-1)
   expect(missionRemaining()).toBeLessThanOrEqual(beforeReview)
   expect(element('#mission').textContent).not.toContain('Time up')
   run('Enter')
-  run('KeyW',1)
-  run('',600)
-  expect(element('#coach').hidden).toBe(false)
-  element('#coach-retry').dispatchEvent(new Event('click'))
   run('KeyD',46)
   expect(element('#mission').textContent).not.toContain('1:55')
   run('KeyW',42)

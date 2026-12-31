@@ -28,6 +28,7 @@ p { font-weight: 500; font-size: 1.9cqw; margin-top: 1.35cqw; letter-spacing: .0
 #sound:hover { border-color: #ffd474 }
 #sound[aria-pressed=false] .slash, #sound[aria-pressed=true] .waves { display: none }
 #sound[aria-pressed=true] { color: #aea7bf }
+#sound-hint { position: absolute; right: 25%; top: 6.55%; margin: 0; color: #d5cfea; font-size: max(11px, 1.1cqw); font-weight: 600 }
 #lock.active kbd { background: #ffd474; color: #24192f; box-shadow: 0 0 1.4cqw #ffd47477 }
 #lock.waiting { opacity: .5 }
 @keyframes enter-level { from { opacity: .25; transform: translateY(1cqw) } }
@@ -63,6 +64,8 @@ kbd {
 #bar::after { content: ""; display: block; background: currentColor; height: 100%; transform: scaleX(var(--time)); transform-origin: left }
 #objective { font-weight: 700; font-size: 2.15cqw; margin-top: 1.4cqw }
 #replay { position: absolute; top: 3.7%; width: 100%; text-shadow: 0 .3cqw .7cqw #171128 }
+#replay-close { position: absolute; z-index: 4; top: 0; right: 5.3%; border: .12cqw solid #8273ad; border-radius: .65cqw; background: #262044; padding: .5cqw 1cqw; font-size: max(12px, 1.25cqw); font-weight: 800 }
+#replay-close:hover { border-color: #ffd474 }
 #replay h2 { font: italic 900 4.4cqw/1.12 Arial, sans-serif; letter-spacing: .08em; color: #fff8eb }
 #replay p { display: flex; justify-content: center; gap: 2cqw; font-size: 1.5cqw; font-weight: bold; color: #ffd474; margin-top: .9cqw }
 #replay span:first-child { color: #53f1ee }

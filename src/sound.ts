@@ -1,5 +1,6 @@
 export type Cue = 'pad' | 'gate' | 'save' | 'tick' | 'miss' | 'win' | 'cross' | 'stage' | 'rewind' |
   'alert' | 'scan' | 'switch' | 'charge' | 'urgent' | 'tag'
+export type MusicMode = 'title' | 'mission'
 
 type Note = [frequency: number, duration: number, delay?: number, endFrequency?: number, wave?: OscillatorType]
 
@@ -21,10 +22,51 @@ const notes: Record<Cue, Note[]> = {
   rewind: [[660, .2, 0, 330, 'triangle']]
 }
 
+const progressions:Record<MusicMode,number[][]> = {
+  title:[[55,82.41,110],[65.41,98,130.81],[73.42,110,146.83],[49,73.42,98]],
+  mission:[[55,65.41,82.41],[41.2,61.74,82.41],[49,73.42,98],[41.2,61.74,82.41]]
+}
+const LOOP_SECONDS=8
+const LOOP_RATE=4_000
+const MUSIC_GAIN=.22
+const WAVE_SIZE=4096
+const WAVE_MASK=WAVE_SIZE-1
+const sine=Float32Array.from({length:WAVE_SIZE},(_,index)=>Math.sin(2*Math.PI*index/WAVE_SIZE))
+
+function makeLoop(context:AudioContext,mode:MusicMode) {
+  const length=LOOP_RATE*LOOP_SECONDS
+  const buffer=context.createBuffer(1,length,LOOP_RATE)
+  const samples=buffer.getChannelData(0)
+  const chords=progressions[mode].map(chord=>chord.map(frequency=>Math.round(frequency*LOOP_SECONDS)))
+  const chordAt=(chord:number,index:number) => {
+    const weights=[.5,.29,.21]
+    return chords[chord].reduce((sum,cycles,note)=>
+      sum+sine[Math.floor(cycles*index*WAVE_SIZE/length)&WAVE_MASK]*weights[note],0)
+  }
+  for(let index=0;index<length;index++) {
+    const time=(index/LOOP_RATE+1)%LOOP_SECONDS
+    const chord=Math.floor(time/2)
+    const local=time%2
+    let value:number
+    if(local<.35) {
+      const progress=local/.35
+      value=chordAt((chord+3)%4,index)*(1-progress)+chordAt(chord,index)*progress
+    } else if(local>1.65) {
+      const progress=(local-1.65)/.35
+      value=chordAt(chord,index)*(1-progress)+chordAt((chord+1)%4,index)*progress
+    } else value=chordAt(chord,index)
+    samples[index]=value*.28
+  }
+  return buffer
+}
+
 // Create the graph only on a user gesture. A suspended or unsupported device stays silent.
 export class Sound {
   private context?: AudioContext
   private output?: GainNode
+  private music?: {source:AudioBufferSourceNode; gain:GainNode; mode:MusicMode}
+  private buffers?: Record<MusicMode,AudioBuffer>
+  private desiredMusic:MusicMode='title'
   muted = false
 
   unlock() {
@@ -36,18 +78,43 @@ export class Sound {
         this.output = ctx.createGain()
         this.output.gain.value = .13
         this.output.connect(ctx.destination)
+        this.buffers={title:makeLoop(ctx,'title'),mission:makeLoop(ctx,'mission')}
       }
       if (this.context.state === 'suspended') void this.context.resume().catch(()=>{})
+      this.setMusic(this.desiredMusic)
     } catch { this.muted = true }
+  }
+
+  setMusic(mode:MusicMode) {
+    this.desiredMusic=mode
+    const ctx=this.context, output=this.output, buffers=this.buffers
+    if (!ctx || !output || !buffers || this.muted || ctx.state==='closed' || this.music?.mode===mode) return
+    const now=ctx.currentTime
+    const source=ctx.createBufferSource()
+    const gain=ctx.createGain()
+    source.buffer=buffers[mode]
+    source.loop=true
+    gain.gain.setValueAtTime(0,now)
+    gain.gain.linearRampToValueAtTime(MUSIC_GAIN,now+.65)
+    source.connect(gain).connect(output)
+    source.start(now)
+    if (this.music) {
+      this.music.gain.gain.setTargetAtTime(0,now,.12)
+      this.music.source.stop(now+.6)
+    }
+    this.music={source,gain,mode}
   }
 
   toggle() {
     this.muted = !this.muted
-    this.unlock()
+    if (!this.muted) this.unlock()
     if (this.output && this.context) {
       this.output.gain.setTargetAtTime(this.muted ? 0 : .13, this.context.currentTime, .008)
     }
-    if (!this.muted) this.play('pad')
+    if (!this.muted) {
+      this.setMusic(this.desiredMusic)
+      this.play('pad')
+    }
   }
 
   play(cue: Cue) {

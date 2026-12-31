@@ -116,3 +116,11 @@ For documentation, I corrected the stated green-gate window from 1.4 to 1.3 seco
 I shortened the README around the play link, three-step introduction, controls, local setup, tools and license. I moved the detailed instructions, tested input routes and minimum-run argument into `docs/PLAY_GUIDE.md` and updated the methodology link. The image is a screenshot of the live game's title-screen demo captured with headless Chrome; it is not a recreated mockup.
 
 The live page responded and the captured image was inspected. An initial browser-location check timed out; a direct path check succeeded. `npm test` passed 46 tests across eight files and `npm run build` passed. These are automated checks; the screenshot capture was not browser QA or a human playtest. The final-browser and playtesting checks remain pending. No gameplay or simulation was changed.
+
+## Coach dismissal and procedural ambience · December 31, 2026
+
+A regression reproduced the Coach Review bug: after Close cleared the review, the still-terminal mission phase called `finishCoach()` again on the next simulation tick and reopened the panel. I added a per-attempt latch that is reset by retry or a new mission, a Close review control during the mistake replay, and focus release when review controls are hidden. The session test covers closing from replay, returning with Escape, closing the panel, and keeping a dismissed review closed.
+
+I added two quiet, code-generated Web Audio loops for the title and mission, crossfaded on mode changes and routed through the same master gain as sound effects. The first pointer or keyboard gesture enables audio and is consumed so it cannot start the mission; `M` still toggles all audio. The tests validate generated looping buffers, mode changes, mute, and the start-screen hint. `npm test` passed 47 tests across 9 files and `npm run build` passed.
+
+Chrome did not load for the requested physical mouse check, so the automated click-event tests do not verify hit-testing or pointer coordinates. No human listening or modest-PC performance playtest was performed; mix comfort and target-hardware behavior remain unverified.

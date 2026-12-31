@@ -23,14 +23,14 @@ let demoTick=0
 const drawTraining = renderer(canvas,training.level)
 const drawSite = siteRenderer(canvas)
 const titleDemoTicks=demo.frames.length-1
-const scores = el('#scores'), times = el('#times'), soundButton = el('#sound')
+const scores = el('#scores'), times = el('#times'), soundButton = el('#sound'), soundHint = el('#sound-hint')
 const play = el('#play'), watch = el('#watch'), skip = el('#skip')
 const clock = el('#clock'), timer = el('strong'), bar = el('#bar')
 const objective = el('#objective'), hint = el('#hint'), mission = el('#mission')
 const medalTargetLabel=el('#medal-target')
 const level = el('#level'), progress = el('#progress'), lock = el('#lock')
 const header = el('header'), hud = el('#hud'), footer = el('footer')
-const replayPanel = el('#replay'), reel = el('#reel div')
+const replayPanel = el('#replay'), reel = el('#reel div'), replayClose = el('#replay-close') as HTMLButtonElement
 const action = el('#action'), coachPanel = el('#coach'), coachTitle = el('#coach-title'), coachTip = el('#coach-tip')
 const coachClose = el('#coach-close') as HTMLButtonElement
 const coachJump = el('#coach-jump') as HTMLButtonElement, coachRetry = el('#coach-retry') as HTMLButtonElement
@@ -50,8 +50,10 @@ let review:CoachReview|undefined
 let previousAttempt:CoachSummary|undefined
 let renderedReview:CoachReview|undefined
 let reviewPauseStart:number|undefined
+let reviewShown=false
 let replay: {start:number; tick:number; stop:number; source?:{frames:SiteFrame[];round:number}} | undefined
 let titleDemoStart=performance.now()
+let soundStarted=false, swallowClick=false
 
 const active = () => stage==='site' ? op : training
 const complete = () => stage==='site' && op.phase==='won'
@@ -122,7 +124,8 @@ function renderCoach(result:CoachReview) {
 }
 
 function finishCoach(outcome:CoachOutcome,now=performance.now()) {
-  if (review || stage!=='site') return
+  if (review || reviewShown || stage!=='site') return
+  reviewShown=true
   review=createCoachReview(op,outcome,previousAttempt)
   previousAttempt=review.summary
   renderedReview=undefined
@@ -141,6 +144,9 @@ function closeCoach() {
   if (!review) return
   const now=performance.now()
   clearInput()
+  coachClose.blur()
+  coachJump.blur()
+  replayClose.blur()
   replay=undefined
   resumeReviewClock(now)
   review=undefined
@@ -161,6 +167,7 @@ function retryMission() {
   demoStart=undefined
   replay=undefined
   review=undefined
+  reviewShown=false
   renderedReview=undefined
   op.restart()
   stage='site'
@@ -178,11 +185,13 @@ function start(title=false) {
   training.restart()
   stage=title?'title':'training'
   if (title) training.phase='title'
+  sound.setMusic(title?'title':'mission')
   deadline=Infinity
   expired=false
   replay=undefined
   review=undefined
   previousAttempt=undefined
+  reviewShown=false
   renderedReview=undefined
   reviewPauseStart=undefined
   shakeEnd=0
@@ -198,6 +207,7 @@ function reset(kind:'retry'|'redo'|'restart') {
   shakeEnd=0
   savedAt=-Infinity
   const game=active()
+  reviewShown=false
   if (kind==='restart') game.restart()
   else if (kind==='redo') {
     if (game instanceof Game) game.redoShadow()
@@ -279,6 +289,7 @@ function jumpCoach() {
     stop:now+(frames.length-startTick)*1000/HZ,
     source:{frames,round:moment.run}
   }
+  coachJump.blur()
   coachPanel.hidden=true
   lastInput=now
 }
@@ -312,10 +323,19 @@ function titleDemoFrame(now:number):SiteFrame {
   return demo.replay(Math.min(tick,titleDemoTicks))
 }
 
+function activateSound() {
+  if (soundStarted) return
+  sound.unlock()
+  sound.setMusic(stage==='title'?'title':'mission')
+  soundStarted=true
+  soundHint.hidden=true
+}
+
 play.addEventListener('click',primary)
 coachRetry.addEventListener('click',retryMission)
 coachJump.addEventListener('click',jumpCoach)
 coachClose.addEventListener('click',closeCoach)
+replayClose.addEventListener('click',closeCoach)
 soundButton.addEventListener('click',toggleSound)
 scores.addEventListener('click',()=>{
   showScores(times.hidden)
@@ -327,8 +347,19 @@ watch.addEventListener('click',()=>{
 skip.addEventListener('click',()=>{replay=undefined})
 window.addEventListener('pointerdown',e=>{
   lastInput=performance.now()
+  if (!soundStarted) {
+    activateSound()
+    swallowClick=true
+    return
+  }
   if (!scores.contains(e.target as Node)) showScores(false)
-})
+},true)
+window.addEventListener('click',e=>{
+  if (!swallowClick) return
+  swallowClick=false
+  e.preventDefault()
+  e.stopImmediatePropagation()
+},true)
 window.addEventListener('keydown',e=>{
   if (e.repeat) return
   if (e.ctrlKey && e.shiftKey && e.code==='Backspace' && !e.altKey && !e.metaKey) {
@@ -337,6 +368,13 @@ window.addEventListener('keydown',e=>{
     return
   }
   if (e.ctrlKey || e.altKey || e.metaKey) return
+  if (!soundStarted) {
+    activateSound()
+    if (e.code==='KeyM') toggleSound()
+    e.preventDefault()
+    lastInput=performance.now()
+    return
+  }
   if ((e.key==='Enter' || e.code==='Space') && [scores,soundButton,watch,coachJump,coachRetry,coachClose].some(button=>document.activeElement===button)) return
   sound.unlock()
   if (e.code==='KeyM') toggleSound()
@@ -401,6 +439,7 @@ function ui(now:number,playing:boolean) {
   header.hidden=!title
   hud.hidden=title || playing || reviewing
   replayPanel.hidden=!playing
+  replayClose.hidden=!playing || !replay?.source
   skip.hidden=!playing
   footer.hidden=playing || reviewing
   scores.hidden=playing || reviewing
